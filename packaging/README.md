@@ -66,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File packaging/Start-Tool.ps1
 A launcher on someone's machine never changes, so `Office365-Tools.cmd` does
 as little as it can: it fetches the newest release and hands over to
 `Start-Tool.ps1` in it. Everything after that -- reading the `tool.psd1`
-files, the menu, the settings file beside the launcher, starting the tool --
+files, the menu, the person's settings file, starting the tool --
 is in `Start-Tool.ps1`, and a release reaches everyone who already has a
 launcher.
 
@@ -103,7 +103,7 @@ are relative to the folder.
     Title       = 'Create a team'                    # window title, menu entry
     Description = 'Create a Microsoft Team from a template.'
     Entry       = 'Start-CreateTeam.ps1'
-    Settings    = 'create-team.xml'                  # template; the copy people edit sits beside the launcher
+    Settings    = 'create-team.xml'                  # template; people edit their copy in %LOCALAPPDATA%\gbj\office365_tools
     ReadMe      = 'READ-ME-FIRST.txt'
     Launcher    = 'Create-Team.cmd'                  # what the launcher is called in this tool's ZIP
     Prefill     = @{ ClientId = 'clientId' }         # optional: settings element = config/profiles.json property
@@ -116,7 +116,7 @@ failing to start. It takes:
 
 | Parameter | What the launcher passes |
 |---|---|
-| `-SettingsPath` | the settings file beside the launcher |
+| `-SettingsPath` | the person's own copy of the settings file, in `%LOCALAPPDATA%\gbj\office365_tools` |
 | `-ReportFolder` | `Documents\Office365-Tools\Reports`; what a tool offers, one subfolder per run |
 | `-Folder` | a folder dropped onto the launcher, when there was one |
 | `-Language` | `en` or `de`, only when the person changed the language in the menu; otherwise nothing, and the tool works it out itself |

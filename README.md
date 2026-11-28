@@ -450,10 +450,11 @@ That runs the analyzer and the tests, tags the commit with the next version
 - **The launcher does the same wherever it is started**, a checkout included:
   code that happens to be beside it is not used.
 
-Settings stay beside the launcher, and reports go into
-`Documents\Office365-Tools\Reports` — never inside the downloaded
-release, and a tool refuses to write into any copy of the tools. A launcher with no settings beside it
-puts the template there on its first run.
+Settings are kept per user in `%LOCALAPPDATA%\gbj\office365_tools`, wherever
+the launcher is. The first run moves a settings file found beside the launcher
+there, or else puts the template there. Reports go into
+`Documents\Office365-Tools\Reports` — never inside the downloaded release, and
+a tool refuses to write into any copy of the tools.
 
 The launcher is a batch file and a PowerShell script in one. Its first line is
 a label to cmd and opens a comment to PowerShell, so cmd runs the dozen batch

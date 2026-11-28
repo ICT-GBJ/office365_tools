@@ -29,8 +29,10 @@ print. It only reads; it never changes anything in SharePoint.
    It can be the address of the site, or of a page in it: if you copy the address
    of the list you want, the site is taken from it, and the list too, so you are not
    asked which one. A page that is not a list, such as the home page of the
-   site, names no list, so you are asked. Put the address in `list-to-pdf.xml` beside the launcher and it
-   stops asking.
+   site, names no list, so you are asked. Put the address in `list-to-pdf.xml` and it
+   stops asking. Your copy of that file is in `%LOCALAPPDATA%\gbj\office365_tools`
+   (paste this into the address bar of Explorer). The first run puts it there,
+   moving the one beside the launcher if there is one, and says so.
 3. Sign in with your work account, then pick the **list** and the **view** from
    numbered lists. The views are the stored selections of that list, named as the
    view picker in SharePoint names them; Enter takes the default view. In

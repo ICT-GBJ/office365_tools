@@ -56,8 +56,10 @@ How to use it
 
 Settings
 --------
-list-to-pdf.xml, beside the launcher, holds the answers you do not want to give
-every time: the site, the list, the view, the columns to sort by, a number
+Your list-to-pdf.xml is in %LOCALAPPDATA%\gbj\office365_tools
+(paste that into the address bar of Explorer). The first run puts it there,
+moving the one beside the launcher if there is one.
+It holds the answers you do not want to give every time: the site, the list, the view, the columns to sort by, a number
 column to group sub-items by, the paper (A4 landscape; A3 helps a list with many
 text columns), the reason and the folder.
 Open it in Notepad. A setting that says "ask" is asked every time.

@@ -34,11 +34,13 @@ BeforeAll {
     $script:Upload = Join-Path $script:Folder 'to-upload'
     New-Item -Path $script:Upload -ItemType Directory -Force | Out-Null
 
-    # Beside the launcher, where the menu looks for the tool's settings. It names
-    # a destination and a mode but no application ID, so a run that starts the
+    # In the folder where the menu keeps the tool's settings. It names a
+    # destination and a mode but no application ID, so a run that starts the
     # upload checker stops at the message about it.
     $script:LauncherPath = Join-Path $script:Folder 'Check-Upload.cmd'
-    [System.IO.File]::WriteAllText((Join-Path $script:Folder 'upload-check.xml'), @'
+    $script:Own = Join-Path $script:Folder 'own-settings'
+    New-Item -Path $script:Own -ItemType Directory -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $script:Own 'upload-check.xml'), @'
 <UploadCheck>
   <Mode>Verify</Mode>
   <Destination>https://contoso.sharepoint.com/sites/team/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2Fteam%2FShared%20Documents%2FTest</Destination>
@@ -50,21 +52,25 @@ BeforeAll {
             [string]$Language,
             [string[]]$Answer = @('2'),
             [string]$SettingsFile,
-            [string]$Tool
+            [string]$Tool,
+            [string]$Launcher = $script:LauncherPath
         )
 
         if (-not $SettingsFile) { $SettingsFile = Join-Path $script:Folder "saved-$([guid]::NewGuid().ToString('N')).json" }
 
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script:Script,
-            '-Root', $script:RepoRoot, '-LauncherPath', $script:LauncherPath, '-Dropped', $script:Upload)
+            '-Root', $script:RepoRoot, '-LauncherPath', $Launcher, '-Dropped', $script:Upload)
         if ($Tool) { $arguments += @('-Tool', $Tool) }
 
         $saved = @{
             Language = $env:O365_LANGUAGE
             Path     = $env:O365_SETTINGS_PATH
             Console  = $env:OFFICE365TOOLS_CONSOLE
+            Folder   = $env:O365_SETTINGS_FOLDER
         }
         try {
+            # Never the folder of the person running the tests.
+            $env:O365_SETTINGS_FOLDER = $script:Own
             $env:O365_LANGUAGE = $Language
             $env:O365_SETTINGS_PATH = $SettingsFile
             $env:OFFICE365TOOLS_CONSOLE = '1'
@@ -76,12 +82,66 @@ BeforeAll {
             $env:O365_LANGUAGE = $saved.Language
             $env:O365_SETTINGS_PATH = $saved.Path
             $env:OFFICE365TOOLS_CONSOLE = $saved.Console
+            $env:O365_SETTINGS_FOLDER = $saved.Folder
         }
     }
 }
 
 AfterAll {
     Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Describe 'Where the menu keeps a tool''s settings' -Skip:(-not $canRunWindowsPowerShell) {
+
+    BeforeAll {
+        # A launcher inside a copy of the tools, as in an extracted source ZIP,
+        # and one on its own, as handed out.
+        $script:Copy = Join-Path $script:Folder 'tools (2)'
+        New-Item -Path (Join-Path $script:Copy '.git') -ItemType Directory -Force | Out-Null
+        New-Item -Path (Join-Path $script:Copy 'packaging') -ItemType Directory -Force | Out-Null
+        $script:Inside = Join-Path $script:Copy 'packaging/Office365-Tools.cmd'
+        $script:Kept = Join-Path $script:Own 'list-to-pdf.xml'
+    }
+
+    BeforeEach {
+        Remove-Item -LiteralPath $script:Kept, (Join-Path $script:Copy 'packaging/list-to-pdf.xml'),
+        (Join-Path $script:Folder 'list-to-pdf.xml') -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'creates them in the person''s own folder, <Where>' -ForEach @(
+        @{ Where = 'for a launcher in a copy of the tools'; InCopy = $true }
+        @{ Where = 'for a launcher on its own'; InCopy = $false }
+    ) {
+        $launcher = if ($InCopy) { $script:Inside } else { $script:LauncherPath }
+
+        $result = Invoke-Menu -Language 'en' -Answer '' -Tool 'ListToPdf' -Launcher $launcher
+
+        $script:Kept | Should -Exist
+        Join-Path (Split-Path -Parent $launcher) 'list-to-pdf.xml' | Should -Not -Exist
+        $result.Text | Should -BeLike '*Created*own-settings*list-to-pdf.xml*'
+    }
+
+    It 'moves a file found beside the launcher there, once' {
+        $beside = Join-Path $script:Folder 'list-to-pdf.xml'
+        Set-Content -LiteralPath $beside -Value '<ListToPdf><List>Mine</List></ListToPdf>' -Encoding utf8
+
+        $result = Invoke-Menu -Language 'de' -Answer '' -Tool 'ListToPdf'
+
+        $beside | Should -Not -Exist
+        Get-Content -LiteralPath $script:Kept -Raw | Should -Match 'Mine'
+        $result.Text | Should -BeLike '*umgezogen*'
+    }
+
+    It 'keeps the file that is there, and leaves one beside the launcher alone' {
+        $beside = Join-Path $script:Folder 'list-to-pdf.xml'
+        Set-Content -LiteralPath $beside -Value '<ListToPdf><List>Beside</List></ListToPdf>' -Encoding utf8
+        Set-Content -LiteralPath $script:Kept -Value '<ListToPdf><List>Kept</List></ListToPdf>' -Encoding utf8
+
+        $null = Invoke-Menu -Language 'en' -Answer '' -Tool 'ListToPdf'
+
+        $beside | Should -Exist
+        Get-Content -LiteralPath $script:Kept -Raw | Should -Match 'Kept'
+    }
 }
 
 Describe 'The tool menu, as a numbered list' -Skip:(-not $canRunWindowsPowerShell) {

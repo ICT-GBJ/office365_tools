@@ -14,8 +14,8 @@
 
     Entry       = 'Start-ListToPdf.ps1'
 
-    # The template. The copy people edit lives beside the launcher, under the
-    # same file name.
+    # The template. The copy people edit is in %LOCALAPPDATA%\gbj\office365_tools,
+    # under the same file name.
     Settings    = 'list-to-pdf.xml'
 
     ReadMe      = 'READ-ME-FIRST.txt'

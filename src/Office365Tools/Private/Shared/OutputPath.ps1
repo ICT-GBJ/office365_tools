@@ -38,13 +38,32 @@ function Get-O365ToolFolder {
     }
 }
 
+# The person's own folder for these tools, in their Documents.
+function Get-O365UserFolder {
+    $documents = [Environment]::GetFolderPath('MyDocuments')
+    if (-not $documents) { $documents = Join-Path $HOME 'Documents' }
+
+    return (Join-Path $documents 'Office365-Tools')
+}
+
 # Where exports and reports go unless somebody names another place.
 # O365_REPORT_FOLDER overrides it, which the tests use.
 function Get-O365ReportFolder {
     if ($env:O365_REPORT_FOLDER) { return $env:O365_REPORT_FOLDER }
 
-    $documents = [Environment]::GetFolderPath('MyDocuments')
-    if (-not $documents) { $documents = Join-Path $HOME 'Documents' }
+    return (Join-Path (Get-O365UserFolder) 'Reports')
+}
 
-    return (Join-Path (Join-Path $documents 'Office365-Tools') 'Reports')
+# Where a person's own settings for these tools are kept: what they filled in
+# about their site, their lists and their templates. In their local application
+# data, so that none of it travels with a copy of the program. The folder next
+# to it, office365_tools without the publisher, is the launcher's cache of
+# releases. O365_SETTINGS_FOLDER overrides it, which the tests use.
+function Get-O365SettingsFolder {
+    if ($env:O365_SETTINGS_FOLDER) { return $env:O365_SETTINGS_FOLDER }
+
+    $base = $env:LOCALAPPDATA
+    if (-not $base) { $base = [Environment]::GetFolderPath('LocalApplicationData') }
+
+    return (Join-Path (Join-Path $base 'gbj') 'office365_tools')
 }

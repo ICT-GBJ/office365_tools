@@ -20,8 +20,10 @@
     'Menu.From'                 = 'aus {0}'
     'Menu.NotRelease'           = '(kein Release)'
 
-    'Menu.Created'              = '{0} wurde neben {1} angelegt. Deine Einstellungen gehören dort hinein;'
+    'Menu.Created'              = '{0} wurde angelegt. Deine Einstellungen gehören dort hinein;'
     'Menu.Created.Hint'         = 'öffne die Datei im Editor und trage sie ein. Bis dahin wirst du gefragt.'
+
+    'Menu.Moved'                = 'Deine Einstellungen sind nach {0} umgezogen. Ändere sie ab jetzt dort.'
 
     'Menu.ShowThis'             = 'Zeige dieses Fenster der Person, die dir diese Datei geschickt hat.'
     'Menu.Failed.Title'         = 'Das Tool wurde unerwartet abgebrochen.'

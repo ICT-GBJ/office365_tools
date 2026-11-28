@@ -23,7 +23,8 @@
     folder dragged onto the launcher arrives as.
 .PARAMETER SettingsPath
     Path to the settings file. Defaults to upload-check.xml beside this script.
-    The launcher passes the one beside itself, which is the one people edit.
+    The launcher passes the person's own copy, in
+    %LOCALAPPDATA%\gbj\office365_tools.
 .PARAMETER ReportFolder
     Folder the reports go into, each run in its own subfolder. The launcher
     passes Documents\Office365-Tools\Reports, which is also the default. A

@@ -25,7 +25,8 @@
     of these tools is refused.
 .PARAMETER SettingsPath
     Path to the settings file. Defaults to list-to-pdf.xml beside this script.
-    The launcher passes the one beside itself, which is the one people edit.
+    The launcher passes the person's own copy, in
+    %LOCALAPPDATA%\gbj\office365_tools.
 .PARAMETER ReportFolder
     Folder offered for the PDF when neither -Folder nor <OutputFolder> names a
     place; asked then, with this as the answer to Enter. The launcher passes

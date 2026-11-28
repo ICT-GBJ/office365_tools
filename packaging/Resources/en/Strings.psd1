@@ -20,8 +20,10 @@
     'Menu.From'                 = 'from {0}'
     'Menu.NotRelease'           = '(not a release)'
 
-    'Menu.Created'              = 'Created {0} beside {1}. Your settings go in there;'
+    'Menu.Created'              = 'Created {0}. Your settings go in there;'
     'Menu.Created.Hint'         = 'open it in Notepad to fill them in. Until then, you are asked.'
+
+    'Menu.Moved'                = 'Your settings moved to {0}. Change them there from now on.'
 
     'Menu.ShowThis'             = 'Show this window to whoever sent you this file.'
     'Menu.Failed.Title'         = 'This stopped unexpectedly.'

@@ -92,6 +92,32 @@ Describe 'A folder inside a copy of the tools' {
     }
 }
 
+Describe 'Where the settings go' {
+
+    BeforeEach {
+        $script:Saved = $env:O365_SETTINGS_FOLDER
+        $env:O365_SETTINGS_FOLDER = $null
+    }
+
+    AfterEach {
+        $env:O365_SETTINGS_FOLDER = $script:Saved
+    }
+
+    It 'is the publisher''s folder for these tools in the local application data' -Skip:(-not $env:LOCALAPPDATA) {
+        Get-O365SettingsFolder | Should -Be (Join-Path (Join-Path $env:LOCALAPPDATA 'gbj') 'office365_tools')
+    }
+
+    It 'is no copy of the tools, though the launcher''s cache has a similar name' {
+        Get-O365ToolFolder -Path (Get-O365SettingsFolder) | Should -BeNullOrEmpty
+    }
+
+    It 'can be named by O365_SETTINGS_FOLDER' {
+        $env:O365_SETTINGS_FOLDER = Join-Path $script:Folder 'named'
+
+        Get-O365SettingsFolder | Should -Be (Join-Path $script:Folder 'named')
+    }
+}
+
 Describe 'Add-SpoDocument' {
 
     BeforeAll {

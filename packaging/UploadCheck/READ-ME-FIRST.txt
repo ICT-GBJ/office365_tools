@@ -100,8 +100,10 @@ files - untick "Synchronised" and what is left is what needs looking at.
 
 Changing what it checks
 -----------------------
-Everything adjustable lives in  upload-check.xml  next to Check-Upload.cmd.
-(If it is not there, the first run puts one there.) Open it in Notepad: each
+Everything adjustable lives in  upload-check.xml  in
+%LOCALAPPDATA%\gbj\office365_tools  (paste that into the address bar of
+Explorer). The first run moves the file beside Check-Upload.cmd there, or puts
+a new one there. Open it in Notepad: each
 setting has a note above it saying what it does and what happens if you
 leave it alone. Save the file and the next run uses it.
 

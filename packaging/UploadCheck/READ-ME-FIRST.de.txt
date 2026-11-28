@@ -103,8 +103,10 @@ was du dir ansehen musst.
 
 Ändern, was geprüft wird
 ------------------------
-Alles Einstellbare steht in  upload-check.xml  neben Check-Upload.cmd.
-(Fehlt sie dort, legt der erste Start eine an.) Öffne sie im Editor: Über
+Alles Einstellbare steht in  upload-check.xml  in
+%LOCALAPPDATA%\gbj\office365_tools  (füge das in die Adresszeile des
+Explorers ein). Der erste Start verschiebt die Datei neben Check-Upload.cmd
+dorthin oder legt dort eine neue an. Öffne sie im Editor: Über
 jeder Einstellung steht, was sie bewirkt und was passiert, wenn du sie so
 lässt. Speichere die Datei, und der nächste Start verwendet sie.
 

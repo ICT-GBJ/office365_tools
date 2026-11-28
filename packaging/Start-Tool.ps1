@@ -25,8 +25,9 @@
     The release the launcher fetched. Defaults to the repository this script
     is in.
 .PARAMETER LauncherPath
-    The launcher itself. The settings files live beside it, where the person
-    running it can find them. Defaults to the launcher beside this script.
+    The launcher itself. The settings files are kept in the person's own folder,
+    %LOCALAPPDATA%\gbj\office365_tools; one found beside the launcher
+    is moved there. Defaults to the launcher beside this script.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File packaging\Start-Tool.ps1
 
@@ -684,16 +685,30 @@ try {
 
     $entryPath = Join-Path $chosen.Folder $chosen.Entry
 
-    # The settings live beside the launcher, where the person running it can
-    # find them, and survive the code being fetched afresh. The first run puts
-    # the template there.
+    # What the person filled in is kept outside the code, in their own folder:
+    # it survives the code being fetched afresh and never travels with the
+    # program. The first run moves a file found beside the launcher there, such
+    # as the one a tool's ZIP came with, or else puts the template there.
     $settingsName = Split-Path -Leaf $chosen.Settings
-    $settingsPath = Join-Path $here $settingsName
+    $settingsFolder = Get-O365SettingsFolder
+    $settingsPath = Join-Path $settingsFolder $settingsName
     if (-not (Test-Path -LiteralPath $settingsPath)) {
-        Copy-Item -LiteralPath (Join-Path $chosen.Folder $chosen.Settings) -Destination $settingsPath
+        $null = New-Item -ItemType Directory -Path $settingsFolder -Force
+        $beside = Join-Path $here $settingsName
+        # Never the template itself, which a launcher in a tool's own folder
+        # would find beside it.
+        $template = Join-Path $chosen.Folder $chosen.Settings
+
         Write-Host ''
-        Write-Host ('  ' + (Get-MenuString 'Menu.Created' $settingsName (Split-Path -Leaf $LauncherPath))) -ForegroundColor Cyan
-        Write-Host ('  ' + (Get-MenuString 'Menu.Created.Hint')) -ForegroundColor Cyan
+        if ((Test-Path -LiteralPath $beside) -and $beside -ne $template) {
+            Move-Item -LiteralPath $beside -Destination $settingsPath
+            Write-Host ('  ' + (Get-MenuString 'Menu.Moved' $settingsPath)) -ForegroundColor Cyan
+        }
+        else {
+            Copy-Item -LiteralPath $template -Destination $settingsPath
+            Write-Host ('  ' + (Get-MenuString 'Menu.Created' $settingsPath)) -ForegroundColor Cyan
+            Write-Host ('  ' + (Get-MenuString 'Menu.Created.Hint')) -ForegroundColor Cyan
+        }
     }
 
     $arguments = @{

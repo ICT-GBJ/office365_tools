@@ -32,7 +32,10 @@ SharePoint.
    du die Adresse der gewünschten Liste, wird daraus die Website genommen und auch die
    Liste, du wirst also nicht nach ihr gefragt. Eine Seite, die keine Liste ist, etwa
    die Startseite der Website, nennt keine Liste, dann wirst du gefragt. Trage die Adresse in `list-to-pdf.xml`
-   neben dem Starter ein, dann fragt es nicht mehr.
+   ein, dann fragt es nicht mehr. Deine Fassung der Datei liegt in
+   `%LOCALAPPDATA%\gbj\office365_tools` (füge das in die Adresszeile des
+   Explorers ein). Der erste Start legt sie dort an, verschiebt dabei die Datei
+   neben dem Starter dorthin, falls es eine gibt, und sagt es.
 3. Melde dich mit deinem Geschäftskonto an und wähle dann die **Liste** und die
    **Ansicht** aus nummerierten Listen. Die Ansichten sind die gespeicherten Auswahlen
    dieser Liste, so benannt, wie sie die Ansichtsauswahl in SharePoint zeigt; Enter

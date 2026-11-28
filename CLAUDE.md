@@ -56,6 +56,9 @@ request:
 - its tenant, site and list addresses, and the names of its lists, views and
   columns.
 
+The publisher's own name, in the repository's address and in the folder for
+per-user files, is the exception.
+
 The code reads these when it runs, from the user's answers or from files on the
 user's PC, and builds none of them in. Examples and test data are made up. A
 template, list or screenshot the user shows is for trying things out: never copy
@@ -92,6 +95,8 @@ repository's own commands, names and quirks.
   `*.example.json` templates and `*.schema.json` are tracked), certificates
   and keys, Office documents and templates, and filled-in settings or mapping
   files.
+- **Per-user files** (filled-in settings, mappings, saved sign-ins) belong in
+  `%LOCALAPPDATA%\gbj\office365_tools`.
 - **Every user-visible text** goes into the `en` and the `de` `Strings.psd1`
   of its component (`src/Office365Tools`, `scripts`, `packaging` or
   `packaging/UploadCheck`, each under `Resources/`), UTF-8 with BOM.

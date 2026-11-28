@@ -63,8 +63,10 @@ So benutzt du es
 
 Einstellungen
 -------------
-list-to-pdf.xml neben dem Starter enthält die Antworten, die du nicht jedes
-Mal geben willst: die Website, die Liste, die Ansicht, die Spalten zum
+Deine list-to-pdf.xml liegt in %LOCALAPPDATA%\gbj\office365_tools
+(füge das in die Adresszeile des Explorers ein). Der erste Start legt sie dort
+an und verschiebt dabei die Datei neben dem Starter dorthin, falls es eine gibt.
+Sie enthält die Antworten, die du nicht jedes Mal geben willst: die Website, die Liste, die Ansicht, die Spalten zum
 Sortieren, eine Nummernspalte zum Gruppieren der Unterpunkte, das Papier (A4
 quer; A3 hilft bei einer Liste mit vielen Textspalten), den Grund und den Ordner. Öffne sie im Editor. Eine Einstellung,
 die "ask" sagt, wird jedes Mal gefragt.
