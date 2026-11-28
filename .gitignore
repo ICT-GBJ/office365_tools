@@ -54,5 +54,9 @@ desktop.ini
 # Office lock files (SharePoint sync folders love these)
 ~$*
 
+# Word templates and documents hold an organisation's names and addresses.
+*.dotx
+*.docx
+
 # Built documentation site (mkdocs build)
 site/

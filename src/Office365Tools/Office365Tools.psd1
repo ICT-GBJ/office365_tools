@@ -92,6 +92,10 @@
         'Export-SpoListPdf'
         'Get-SpoListView'
         'Get-SpoListColumnWidth'
+
+        # --- Word templates -------------------------------------------------
+        'Save-SpoTemplate'
+        'Get-SpoTemplatePlace'
         'Test-SpoPdfContent'
     )
 

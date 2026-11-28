@@ -671,4 +671,10 @@
     'Helper.DocSetTemplate.PropertyFailed'                     = 'Could not read {0} of Document Set template ''{1}'': {2}'
 
     'Helper.DocSetTemplate.NotResolved'                        = 'No Document Set template resolved for content type ''{0}''. Tried: {1}.'
+
+    # -- Word templates ----------------------------------------------------
+    'Word.Link.Downloaded'                                     = 'Downloaded the template ''{0}''.'
+    'Word.Link.Sharing'                                        = 'A sharing link (''Copy link'') cannot be opened. Open the template in the browser and copy the address from the address bar, or copy the path in the details of the file.'
+    'Word.Link.Unknown'                                        = 'This is not the address of a Word template (.dotx or .docx): {0}'
+    'Word.Template.NotWord'                                    = '''{0}'' is not a Word template (.dotx) or document (.docx).'
 }

@@ -671,4 +671,10 @@
     'Helper.DocSetTemplate.PropertyFailed'                     = '{0} der Dokumentsatzvorlage ''{1}'' konnte nicht gelesen werden: {2}'
 
     'Helper.DocSetTemplate.NotResolved'                        = 'Für den Inhaltstyp ''{0}'' wurde keine Dokumentsatzvorlage gefunden. Versucht wurde: {1}.'
+
+    # -- Word templates ----------------------------------------------------
+    'Word.Link.Downloaded'                                     = 'Vorlage ''{0}'' heruntergeladen.'
+    'Word.Link.Sharing'                                        = 'Ein Freigabelink (''Link kopieren'') lässt sich nicht öffnen. Öffne die Vorlage im Browser und kopiere die Adresse aus der Adresszeile, oder kopiere den Pfad aus den Details der Datei.'
+    'Word.Link.Unknown'                                        = 'Das ist nicht die Adresse einer Word-Vorlage (.dotx oder .docx): {0}'
+    'Word.Template.NotWord'                                    = '''{0}'' ist keine Word-Vorlage (.dotx) und kein Word-Dokument (.docx).'
 }
