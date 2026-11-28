@@ -233,8 +233,9 @@ Describe 'The stub hands what the settings name over to the script' -Skip:(-not 
 
     BeforeAll {
         # A copy of what the stub looks for, with the script that prints swapped
-        # for one that writes down the arguments it was started with.
-        $script:Copy = Join-Path ([System.IO.Path]::GetTempPath()) "o365handover-$([guid]::NewGuid().ToString('N'))"
+        # for one that writes down the arguments it was started with. The folder
+        # has spaces and brackets, as a second download of the ZIP does.
+        $script:Copy = Join-Path ([System.IO.Path]::GetTempPath()) "o365 handover (2)-$([guid]::NewGuid().ToString('N'))"
         $tool = Join-Path $script:Copy 'packaging/ListToPdf'
         New-Item -Path $tool -ItemType Directory -Force | Out-Null
         Copy-Item -Path (Join-Path $script:RepoRoot 'src') -Destination $script:Copy -Recurse
@@ -304,6 +305,7 @@ exit 0
         Get-HandedOver $result '-Reason' | Should -Be 'Board meeting'
         Get-HandedOver $result '-Orientation' | Should -Be 'Landscape'
         Get-HandedOver $result '-PaperSize' | Should -Be 'A4'
+        Get-HandedOver $result '-OutputFolder' | Should -Be (Join-Path $script:Copy 'out')
         $result.Arguments | Should -Not -Contain '-NoReason'
     }
 

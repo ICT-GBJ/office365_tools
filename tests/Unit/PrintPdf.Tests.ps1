@@ -564,3 +564,62 @@ Describe 'The round trip through a browser' {
         @($findings | Where-Object RuleId -eq 'Pdf.MissingValue').Count | Should -Be 1
     }
 }
+
+Describe 'Printing with spaces in the paths' {
+
+    BeforeAll {
+        # Named the way Windows names a second download of the same ZIP.
+        $script:Spaced = Join-Path ([System.IO.Path]::GetTempPath()) "o365 spaced (2)-$([guid]::NewGuid().ToString('N'))"
+        New-Item -Path $script:Spaced -ItemType Directory -Force | Out-Null
+        $script:SpacedHtml = Join-Path $script:Spaced 'in.html'
+        Set-Content -LiteralPath $script:SpacedHtml -Value '<!doctype html><meta charset="utf-8"><p>Leerzeichen</p>' -Encoding utf8
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:Spaced -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'quotes every argument that holds a space, so the browser gets it whole' {
+        InModuleScope Office365Tools -Parameters @{ Html = $script:SpacedHtml; Dir = $script:Spaced } {
+            param($Html, $Dir)
+            Mock Start-Process {
+                [pscustomobject]@{ ExitCode = 0 } |
+                    Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { $true } -PassThru
+            }
+            Mock Write-O365Log {}
+            $pdf = Join-Path $Dir 'out.pdf'
+            # Any file serves as the browser, since nothing is started.
+            $print = @{ HtmlPath = $Html; Path = $pdf; BrowserPath = $Html }
+
+            # The stand-in writes no PDF, so the command ends by saying so.
+            { Invoke-SpoBrowserPrint @print } | Should -Throw
+
+            Should -Invoke Start-Process -Times 2 -Exactly -ParameterFilter {
+                $ArgumentList -ccontains "`"--print-to-pdf=$pdf`"" -and
+                @($ArgumentList | Where-Object { $_ -match '\s' -and $_ -notmatch '^".*"$' }).Count -eq 0
+            }
+        }
+    }
+
+    It 'prints from and into such a folder, with the browser profile in one too' -Skip:(-not $hasBrowser) {
+        $pdf = Join-Path $script:Spaced 'out.pdf'
+        $saved = @{ Tmp = $env:TMP; Temp = $env:TEMP }
+        try {
+            # The profile folder is made under the temporary folder, which has
+            # a space in it for anyone whose user name has one.
+            $env:TMP = $script:Spaced
+            $env:TEMP = $script:Spaced
+
+            InModuleScope Office365Tools -Parameters @{ Html = $script:SpacedHtml; Pdf = $pdf } {
+                param($Html, $Pdf)
+                $null = Invoke-SpoBrowserPrint -HtmlPath $Html -Path $Pdf
+            }
+        }
+        finally {
+            $env:TMP = $saved.Tmp
+            $env:TEMP = $saved.Temp
+        }
+
+        Test-Path -LiteralPath $pdf | Should -BeTrue
+    }
+}

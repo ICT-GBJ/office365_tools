@@ -119,7 +119,14 @@ function Invoke-SpoBrowserPrint {
             Write-O365Log (Get-O365String 'Helper.Print.Printing' $browser $mode) 'Info'
             $started = Get-Date
 
-            $process = Start-Process -FilePath $browser -ArgumentList $arguments -PassThru -NoNewWindow `
+            # Start-Process joins the list with spaces and quotes nothing, so an
+            # argument holding a space -- a PDF under 'Downloads\tools (2)', or
+            # the scratch folder of a user name with a space -- arrives in
+            # pieces. A Windows file name cannot hold a quote, and none of
+            # these ends in a backslash, so quotes around it are enough.
+            $quoted = @($arguments | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } })
+
+            $process = Start-Process -FilePath $browser -ArgumentList $quoted -PassThru -NoNewWindow `
                 -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 
             if (-not $process.WaitForExit($TimeoutSecond * 1000)) {
