@@ -673,6 +673,16 @@
     'Helper.DocSetTemplate.NotResolved'                        = 'Für den Inhaltstyp ''{0}'' wurde keine Dokumentsatzvorlage gefunden. Versucht wurde: {1}.'
 
     # -- Word templates ----------------------------------------------------
+    'Word.Mapping.ColumnGone'                                  = 'Die Ansicht hat keine Spalte ''{0}'', die ''{1}'' verwendet.'
+    'Word.Mapping.FieldGone'                                   = 'Die Vorlage hat kein Feld ''{0}''.'
+    'Word.Mapping.FieldNew'                                    = 'Die Zuordnung sagt nichts zum Feld ''{0}''; es behält den Text der Vorlage.'
+    'Word.Mapping.NotMapping'                                  = 'Das ist keine Zuordnung dieser Tools.'
+    'Word.Mapping.Save'                                        = 'Zuordnung speichern'
+    'Word.Mapping.SectionChanged'                              = 'Der Abschnitt ''{0}'' der Vorlage hat sich geändert, seit die Zuordnung erstellt wurde.'
+    'Word.Mapping.SectionGone'                                 = 'Die Vorlage hat keinen Abschnitt ''{0}''.'
+    'Word.Mapping.SectionLines'                                = 'Die Zuordnung des Abschnitts ''{0}'' nennt Zeilen, die es nicht gibt, verwendet eine Zeile doppelt oder vermischt die Möglichkeiten.'
+    'Word.Mapping.Source'                                      = '''{0}'' ist keine Wahl einer Zuordnung. Möglich sind: {1}.'
+    'Word.Mapping.Unreadable'                                  = 'Die Zuordnung ''{0}'' konnte nicht gelesen werden: {1}'
     'Word.Link.Downloaded'                                     = 'Vorlage ''{0}'' heruntergeladen.'
     'Word.Link.Sharing'                                        = 'Ein Freigabelink (''Link kopieren'') lässt sich nicht öffnen. Öffne die Vorlage im Browser und kopiere die Adresse aus der Adresszeile, oder kopiere den Pfad aus den Details der Datei.'
     'Word.Link.Unknown'                                        = 'Das ist nicht die Adresse einer Word-Vorlage (.dotx oder .docx): {0}'

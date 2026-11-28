@@ -673,6 +673,16 @@
     'Helper.DocSetTemplate.NotResolved'                        = 'No Document Set template resolved for content type ''{0}''. Tried: {1}.'
 
     # -- Word templates ----------------------------------------------------
+    'Word.Mapping.ColumnGone'                                  = 'The view has no column ''{0}'', which ''{1}'' uses.'
+    'Word.Mapping.FieldGone'                                   = 'The template has no field ''{0}''.'
+    'Word.Mapping.FieldNew'                                    = 'The mapping says nothing about the field ''{0}''; it keeps the template''s text.'
+    'Word.Mapping.NotMapping'                                  = 'It is not a mapping of these tools.'
+    'Word.Mapping.Save'                                        = 'Save the mapping'
+    'Word.Mapping.SectionChanged'                              = 'The section ''{0}'' of the template changed since the mapping was made.'
+    'Word.Mapping.SectionGone'                                 = 'The template has no section ''{0}''.'
+    'Word.Mapping.SectionLines'                                = 'The mapping of the section ''{0}'' names lines that do not exist, uses a line twice or mixes up its choices.'
+    'Word.Mapping.Source'                                      = '''{0}'' is not a choice of a mapping. The choices are: {1}.'
+    'Word.Mapping.Unreadable'                                  = 'The mapping ''{0}'' could not be read: {1}'
     'Word.Link.Downloaded'                                     = 'Downloaded the template ''{0}''.'
     'Word.Link.Sharing'                                        = 'A sharing link (''Copy link'') cannot be opened. Open the template in the browser and copy the address from the address bar, or copy the path in the details of the file.'
     'Word.Link.Unknown'                                        = 'This is not the address of a Word template (.dotx or .docx): {0}'

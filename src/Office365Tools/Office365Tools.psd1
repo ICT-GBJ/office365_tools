@@ -96,6 +96,11 @@
         # --- Word templates -------------------------------------------------
         'Save-SpoTemplate'
         'Get-SpoTemplatePlace'
+        'Get-SpoViewColumn'
+        'Get-SpoTemplateSuggestion'
+        'Test-SpoTemplateMapping'
+        'Read-SpoTemplateMapping'
+        'Export-SpoTemplateMapping'
         'Test-SpoPdfContent'
     )
 
