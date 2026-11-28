@@ -28,6 +28,10 @@
     docs/sandbox/authentication.md for how to create one.
 .PARAMETER Interactive
     Force an interactive browser sign-in even if a cached token exists.
+.PARAMETER PersistLogin
+    Keep the sign-in, so the next run goes on without the browser; also when the
+    environment variable O365_PERSIST_LOGIN is 1, which the tool menu sets.
+    Remove-O365SavedSignIn removes it.
 .PARAMETER PassThru
     Emit the connection object. By default the command is quiet on success.
 .EXAMPLE
@@ -74,6 +78,9 @@ function Connect-O365 {
 
         [Parameter()]
         [switch]$Interactive,
+
+        [Parameter()]
+        [switch]$PersistLogin,
 
         [Parameter()]
         [switch]$PassThru
@@ -124,8 +131,33 @@ function Connect-O365 {
         $connectParams['Interactive'] = $true
     }
 
+    $persist = $PersistLogin -or $env:O365_PERSIST_LOGIN -eq '1'
+    $known = $persist -and @(Get-O365SavedSignIn |
+            Where-Object { $_.SiteUrl -eq $SiteUrl -and $_.ClientId -eq $ClientId }).Count -gt 0
+
     try {
-        Connect-PnPOnline @connectParams -ErrorAction Stop
+        $reused = $false
+        if ($known) {
+            # The kept sign-in first, without the browser. The request proves it:
+            # a connection can be made that only fails when it is used.
+            try {
+                Connect-PnPOnline -Url $SiteUrl -ClientId $ClientId -ErrorAction Stop
+                $null = Get-PnPWeb -ErrorAction Stop
+                $reused = $true
+                Write-O365Log (Get-O365String 'Connection.Reused') 'Info'
+            }
+            catch {
+                Write-Verbose "The kept sign-in no longer works: $($_.Exception.Message)"
+            }
+        }
+
+        if (-not $reused) {
+            if ($persist) { $connectParams['PersistLogin'] = $true }
+            Connect-PnPOnline @connectParams -ErrorAction Stop
+            if ($persist -and -not $known) {
+                Save-O365SavedSignIn -SignIn (@(Get-O365SavedSignIn) + [pscustomobject]@{ SiteUrl = $SiteUrl; ClientId = $ClientId })
+            }
+        }
     }
     catch {
         throw [System.InvalidOperationException]::new(

@@ -25,6 +25,7 @@
         'Connect-O365'
         'Disconnect-O365'
         'Get-O365Connection'
+        'Remove-O365SavedSignIn'
         'Get-O365Profile'
         'Set-O365Profile'
         'Remove-O365Profile'

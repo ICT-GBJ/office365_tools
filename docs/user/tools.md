@@ -18,6 +18,13 @@ At the bottom left, the **Language / Sprache** box changes the language.
 **PowerShell.** For everything else. Open PowerShell 7 in the repository folder
 and start a script, or use the commands directly.
 
+After a tool has finished, the window asks what next: the same tool again, the
+other one, the main menu, or close. It closes only when you choose close. You
+sign in once: the sign-in is kept while the window is open and removed when you
+close it from this question or from the menu. If you close the window with the X,
+the sign-in stays stored on your computer until the next time you close it
+properly; `pwsh packaging/Clear-SignIn.ps1` removes it at once.
+
 ## SharePoint list to PDF (double-click)
 
 Prints a SharePoint list, or one of its views, to a PDF you can keep, send or

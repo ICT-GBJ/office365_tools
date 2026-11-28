@@ -118,7 +118,7 @@ failing to start. It takes:
 |---|---|
 | `-SettingsPath` | the person's own copy of the settings file, in `%LOCALAPPDATA%\gbj\office365_tools` |
 | `-ReportFolder` | `Documents\Office365-Tools\Reports`; what a tool offers, one subfolder per run |
-| `-Folder` | a folder dropped onto the launcher, when there was one |
+| `-Folder` | a folder dropped onto the launcher, when there was one; only the first run |
 | `-Language` | `en` or `de`, only when the person changed the language in the menu; otherwise nothing, and the tool works it out itself |
 | `-NoPrompt` | never passed by the launcher; for scheduled runs, which must not stop to ask |
 

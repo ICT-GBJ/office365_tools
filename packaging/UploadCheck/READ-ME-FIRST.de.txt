@@ -57,6 +57,9 @@ So benutzt du sie
    Berichts. Nichts öffnet sich von selbst: Die Berichte warten in
    Documents\Office365-Tools\Reports. Öffne die .html-Datei in einem Browser.
 
+5. Dann fragt sie, wie es weitergeht: nochmals, das andere Tool, das Hauptmenü
+   oder schliessen. Das Fenster schliesst nur, wenn du schliessen wählst.
+
 
 Die Sprache
 -----------

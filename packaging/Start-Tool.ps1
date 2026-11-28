@@ -3,6 +3,10 @@
     The repository's half of the double-click launcher: finds the tools, asks
     which one, and hands over to it.
 .DESCRIPTION
+    After a tool has run, it asks what next: the same tool again, another one,
+    the menu, or close. The window closes only on close. A sign-in is kept from
+    one tool to the next while it is open, and removed when it is closed.
+
     packaging/Office365-Tools.cmd is handed out, and a copy on someone's
     machine never changes. So it does as little as it can: it fetches the
     newest release of this repository -- the newest tag named vX.Y -- and
@@ -36,7 +40,8 @@
     The tool a launcher is pinned to, the name of its folder under packaging\.
     Empty: every tool there.
 .PARAMETER Dropped
-    A folder dragged onto the launcher, if there was one.
+    A folder dragged onto the launcher, if there was one. Only the first tool run
+    gets it.
 #>
 [CmdletBinding()]
 param(
@@ -598,7 +603,10 @@ function Read-ToolFromList {
 function Select-Tool {
     param(
         [object[]]$Tools,
-        [string]$Pinned
+        [string]$Pinned,
+
+        # Set after a tool has run: closing the menu then returns nothing.
+        [switch]$Returning
     )
 
     if ($Pinned) {
@@ -659,6 +667,8 @@ function Select-Tool {
         }
 
         if ($opened) {
+            if ($Returning) { return $null }
+
             Write-Host ''
             Write-Host ('  ' + (Get-MenuString 'Menu.NothingChosen')) -ForegroundColor Gray
             exit 0
@@ -667,67 +677,165 @@ function Select-Tool {
 
     return (Read-ToolFromList -Tools $Tools)
 }
-try {
-    $chosen = Select-Tool -Tools @(Get-ToolSet -Pinned $Tool) -Pinned $Tool
+# One tool, from its title to the end of its run. Its exit code is left in
+# $script:ToolCode: a function that returned it would capture what the tool
+# writes, and the tool's questions with it. A tool that stops unexpectedly says
+# so and returns, so what comes next is still asked.
+function Invoke-ChosenTool {
+    param(
+        [object]$Chosen,
+        [string]$Folder
+    )
 
-    # The launcher keeps each release in a folder named for its tag, so that
-    # name is the version. A checkout is not a release and has none.
-    $version = Split-Path -Leaf $Root
-    if ($version -cnotmatch '^v\d+\.\d+$') { $version = Get-MenuString 'Menu.NotRelease' }
+    try {
+        # The launcher keeps each release in a folder named for its tag, so that
+        # name is the version. A checkout is not a release and has none.
+        $version = Split-Path -Leaf $Root
+        if ($version -cnotmatch '^v\d+\.\d+$') { $version = Get-MenuString 'Menu.NotRelease' }
 
-    $shown = @(Get-ToolDisplay -Tools @($chosen))[0]
+        $shown = @(Get-ToolDisplay -Tools @($Chosen))[0]
 
-    try { $Host.UI.RawUI.WindowTitle = "$($shown.Title) $version" } catch { Write-Verbose $_ }
-
-    Write-Host ''
-    Write-Host "  $($shown.Title) $version" -ForegroundColor Cyan
-    Write-Host ('  ' + (Get-MenuString 'Menu.From' $Root)) -ForegroundColor DarkGray
-
-    $entryPath = Join-Path $chosen.Folder $chosen.Entry
-
-    # What the person filled in is kept outside the code, in their own folder:
-    # it survives the code being fetched afresh and never travels with the
-    # program. The first run moves a file found beside the launcher there, such
-    # as the one a tool's ZIP came with, or else puts the template there.
-    $settingsName = Split-Path -Leaf $chosen.Settings
-    $settingsFolder = Get-O365SettingsFolder
-    $settingsPath = Join-Path $settingsFolder $settingsName
-    if (-not (Test-Path -LiteralPath $settingsPath)) {
-        $null = New-Item -ItemType Directory -Path $settingsFolder -Force
-        $beside = Join-Path $here $settingsName
-        # Never the template itself, which a launcher in a tool's own folder
-        # would find beside it.
-        $template = Join-Path $chosen.Folder $chosen.Settings
+        try { $Host.UI.RawUI.WindowTitle = "$($shown.Title) $version" } catch { Write-Verbose $_ }
 
         Write-Host ''
-        if ((Test-Path -LiteralPath $beside) -and $beside -ne $template) {
-            Move-Item -LiteralPath $beside -Destination $settingsPath
-            Write-Host ('  ' + (Get-MenuString 'Menu.Moved' $settingsPath)) -ForegroundColor Cyan
+        Write-Host "  $($shown.Title) $version" -ForegroundColor Cyan
+        Write-Host ('  ' + (Get-MenuString 'Menu.From' $Root)) -ForegroundColor DarkGray
+
+        $entryPath = Join-Path $Chosen.Folder $Chosen.Entry
+
+        # What the person filled in is kept outside the code, in their own
+        # folder: it survives the code being fetched afresh and never travels
+        # with the program. The first run moves a file found beside the launcher
+        # there, such as the one a tool's ZIP came with, or else puts the
+        # template there.
+        $settingsName = Split-Path -Leaf $Chosen.Settings
+        $settingsFolder = Get-O365SettingsFolder
+        $settingsPath = Join-Path $settingsFolder $settingsName
+        if (-not (Test-Path -LiteralPath $settingsPath)) {
+            $null = New-Item -ItemType Directory -Path $settingsFolder -Force
+            $beside = Join-Path $here $settingsName
+            # Never the template itself, which a launcher in a tool's own folder
+            # would find beside it.
+            $template = Join-Path $Chosen.Folder $Chosen.Settings
+
+            Write-Host ''
+            if ((Test-Path -LiteralPath $beside) -and $beside -ne $template) {
+                Move-Item -LiteralPath $beside -Destination $settingsPath
+                Write-Host ('  ' + (Get-MenuString 'Menu.Moved' $settingsPath)) -ForegroundColor Cyan
+            }
+            else {
+                Copy-Item -LiteralPath $template -Destination $settingsPath
+                Write-Host ('  ' + (Get-MenuString 'Menu.Created' $settingsPath)) -ForegroundColor Cyan
+                Write-Host ('  ' + (Get-MenuString 'Menu.Created.Hint')) -ForegroundColor Cyan
+            }
         }
-        else {
-            Copy-Item -LiteralPath $template -Destination $settingsPath
-            Write-Host ('  ' + (Get-MenuString 'Menu.Created' $settingsPath)) -ForegroundColor Cyan
-            Write-Host ('  ' + (Get-MenuString 'Menu.Created.Hint')) -ForegroundColor Cyan
+
+        $arguments = @{
+            SettingsPath = $settingsPath
+            ReportFolder = (Get-O365ReportFolder)
+        }
+
+        if ($Folder) {
+            $arguments.Folder = $Folder
+        }
+
+        # Only when the menu changed the language. Passed always, it would stop
+        # the tool's own settings file from naming a language.
+        if ($script:ExplicitLanguage) {
+            $arguments.Language = $script:ExplicitLanguage
+        }
+
+        $global:LASTEXITCODE = 0
+        & $entryPath @arguments
+        $script:ToolCode = $global:LASTEXITCODE
+    }
+    catch {
+        Write-Problem -Title (Get-MenuString 'Menu.Failed.Title') -Detail @($_.Exception.Message, '', (Get-MenuString 'Menu.ShowThis'))
+        $script:ToolCode = $SETUP_PROBLEM
+    }
+}
+
+# After a tool: the same one again, another one, the menu, or close. Returns the
+# tool, 'menu', or nothing to close. Closed also when there is nothing more to
+# read, so a run with its input piped in comes to an end.
+function Read-NextStep {
+    param(
+        [object[]]$Tools,
+        [object]$Current,
+        [bool]$Menu
+    )
+
+    $display = @(Get-ToolDisplay -Tools $Tools)
+    $choices = @()
+    for ($i = 0; $i -lt $Tools.Count; $i++) {
+        $label = $display[$i].Title
+        if ($Tools[$i].Name -eq $Current.Name) { $label = Get-MenuString 'Menu.Next.Again' $label }
+        $choices += @{ Label = $label; Value = $Tools[$i] }
+    }
+    if ($Menu) { $choices += @{ Label = (Get-MenuString 'Menu.Next.Menu'); Value = 'menu' } }
+    $choices += @{ Label = (Get-MenuString 'Menu.Next.Close'); Value = $null }
+
+    Write-Host ''
+    Write-Host ('  ' + (Get-MenuString 'Menu.Next.Question')) -ForegroundColor Cyan
+    for ($i = 0; $i -lt $choices.Count; $i++) {
+        Write-Host ('    {0}) {1}' -f ($i + 1), $choices[$i].Label)
+    }
+
+    while ($true) {
+        Write-Host ''
+        try { $answer = "$(Read-Host ('  ' + (Get-MenuString 'Menu.Next.Prompt')))".Trim() }
+        catch { return $null }
+
+        if (-not $answer -and [Console]::IsInputRedirected) { return $null }
+
+        $number = 0
+        if ([int]::TryParse($answer, [ref]$number) -and $number -ge 1 -and $number -le $choices.Count) {
+            return $choices[$number - 1].Value
         }
     }
+}
 
-    $arguments = @{
-        SettingsPath = $settingsPath
-        ReportFolder = (Get-O365ReportFolder)
+# Removes the sign-ins kept while the menu was open, if any were.
+function Clear-KeptSignIn {
+    $kept = Join-Path (Get-O365SettingsFolder) 'signins.json'
+    if (-not (Test-Path -LiteralPath $kept)) { return }
+
+    $pwsh = $null
+    $onPath = Get-Command -Name 'pwsh.exe' -ErrorAction SilentlyContinue
+    if ($onPath) { $pwsh = $onPath.Source }
+    if (-not $pwsh) {
+        $candidate = Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe'
+        if (Test-Path -LiteralPath $candidate) { $pwsh = $candidate }
+    }
+    if (-not $pwsh) { return }
+
+    Write-Host ''
+    Write-Host ('  ' + (Get-MenuString 'Menu.SignOut')) -ForegroundColor Gray
+    & $pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root 'packaging\Clear-SignIn.ps1') -Language $script:LanguageInUse.Language
+}
+
+$savedPersist = $env:O365_PERSIST_LOGIN
+try {
+    $tools = @(Get-ToolSet -Pinned $Tool)
+    $chosen = Select-Tool -Tools $tools -Pinned $Tool
+
+    # The tools keep the sign-in, so the next one goes on without the browser.
+    $env:O365_PERSIST_LOGIN = '1'
+
+    $script:ToolCode = 0
+    $folder = $Dropped
+    while ($chosen) {
+        Invoke-ChosenTool -Chosen $chosen -Folder $folder
+        # A dropped folder is meant for the tool it was dropped on.
+        $folder = ''
+
+        $next = Read-NextStep -Tools $tools -Current $chosen -Menu (-not $Tool)
+        if ($next -is [string]) { $chosen = Select-Tool -Tools $tools -Returning }
+        else { $chosen = $next }
     }
 
-    if ($Dropped) {
-        $arguments.Folder = $Dropped
-    }
-
-    # Only when the menu changed the language. Passed always, it would stop the
-    # tool's own settings file from naming a language.
-    if ($script:ExplicitLanguage) {
-        $arguments.Language = $script:ExplicitLanguage
-    }
-
-    & $entryPath @arguments
-    exit $LASTEXITCODE
+    Clear-KeptSignIn
+    exit $script:ToolCode
 }
 catch {
     # Said in the language in use, if it got that far; English if not.
@@ -740,4 +848,7 @@ catch {
 
     Write-Problem -Title $stopped -Detail @($_.Exception.Message, '', $showThis)
     exit $SETUP_PROBLEM
+}
+finally {
+    $env:O365_PERSIST_LOGIN = $savedPersist
 }

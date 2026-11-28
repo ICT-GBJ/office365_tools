@@ -53,6 +53,9 @@ How to use it
    If the view has no rows, no PDF is written. If the check of the finished PDF
    finds a value missing, it says so and tells you not to rely on the file.
 
+5. Then it asks what next: again, the other tool, the main menu, or close.
+   You stay signed in until you choose close.
+
 
 Settings
 --------

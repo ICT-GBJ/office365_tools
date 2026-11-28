@@ -166,6 +166,14 @@
 
     'Connection.Connected'                                     = 'Connected to ''{0}''.'
 
+    'Connection.Reused'                                        = 'Using the sign-in from earlier.'
+
+    'Connection.SavedRemoveAction'                             = 'Remove the saved sign-in'
+
+    'Connection.SavedRemoved'                                  = 'Removed the saved sign-in for {0}.'
+
+    'Connection.SavedKept'                                     = 'The saved sign-in for {0} could not be removed: {1}'
+
     'Connection.NothingToDisconnect'                           = 'No active connection to disconnect.'
 
     'Connection.DisconnectAction'                              = 'Disconnect'

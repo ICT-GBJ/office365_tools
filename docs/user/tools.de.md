@@ -19,6 +19,14 @@ Tools erscheinen in diesem Fenster von selbst. Unten links kannst du im Feld
 **PowerShell.** Für alles andere. Öffne PowerShell 7 im Ordner des Repositorys und
 starte ein Skript, oder benutze die Befehle direkt.
 
+Ist ein Tool fertig, fragt das Fenster, wie es weitergeht: dasselbe Tool
+nochmals, das andere, das Hauptmenü oder schliessen. Es schliesst nur, wenn du
+schliessen wählst. Du meldest dich einmal an: Die Anmeldung bleibt gespeichert,
+solange das Fenster offen ist, und wird entfernt, wenn du es über diese Frage oder
+das Menü schliesst. Schliesst du das Fenster mit dem X, bleibt die Anmeldung auf
+deinem Computer gespeichert, bis du das nächste Mal richtig schliesst;
+`pwsh packaging/Clear-SignIn.ps1` entfernt sie sofort.
+
 ## SharePoint-Liste als PDF (Doppelklick)
 
 Druckt eine SharePoint-Liste oder eine ihrer Ansichten als PDF, das du aufbewahren,

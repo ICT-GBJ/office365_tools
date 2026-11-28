@@ -166,6 +166,14 @@
 
     'Connection.Connected'                                     = 'Mit ''{0}'' verbunden.'
 
+    'Connection.Reused'                                        = 'Verwende die frühere Anmeldung.'
+
+    'Connection.SavedRemoveAction'                             = 'Die gespeicherte Anmeldung entfernen'
+
+    'Connection.SavedRemoved'                                  = 'Die gespeicherte Anmeldung für {0} wurde entfernt.'
+
+    'Connection.SavedKept'                                     = 'Die gespeicherte Anmeldung für {0} liess sich nicht entfernen: {1}'
+
     'Connection.NothingToDisconnect'                           = 'Es gibt keine aktive Verbindung, die getrennt werden könnte.'
 
     'Connection.DisconnectAction'                              = 'Trennen'

@@ -25,6 +25,13 @@
 
     'Menu.Moved'                = 'Your settings moved to {0}. Change them there from now on.'
 
+    'Menu.Next.Question'        = 'What next?'
+    'Menu.Next.Again'           = '{0} again'
+    'Menu.Next.Menu'            = 'Back to the main menu'
+    'Menu.Next.Close'           = 'Close'
+    'Menu.Next.Prompt'          = 'Number'
+    'Menu.SignOut'              = 'Removing the saved sign-in ...'
+
     'Menu.ShowThis'             = 'Show this window to whoever sent you this file.'
     'Menu.Failed.Title'         = 'This stopped unexpectedly.'
     'Menu.None.Title'           = 'There are no tools in {0}, so there is nothing to run.'

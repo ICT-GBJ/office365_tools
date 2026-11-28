@@ -56,6 +56,9 @@ How to use it
    Documents\Office365-Tools\Reports.
    Open the .html one in a browser.
 
+5. Then it asks what next: again, the other tool, the main menu, or close.
+   The window closes only when you choose close.
+
 
 The language
 ------------

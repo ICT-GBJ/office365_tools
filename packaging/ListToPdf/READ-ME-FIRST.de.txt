@@ -60,6 +60,9 @@ So benutzt du es
    Prüfung des fertigen PDFs ein Wert, sagt das Tool es und rät, sich nicht auf
    die Datei zu verlassen.
 
+5. Dann fragt es, wie es weitergeht: nochmals, das andere Tool, das Hauptmenü
+   oder schliessen. Du bleibst angemeldet, bis du schliessen wählst.
+
 
 Einstellungen
 -------------

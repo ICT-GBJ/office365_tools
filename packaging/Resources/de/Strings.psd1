@@ -25,6 +25,13 @@
 
     'Menu.Moved'                = 'Deine Einstellungen sind nach {0} umgezogen. Ändere sie ab jetzt dort.'
 
+    'Menu.Next.Question'        = 'Wie weiter?'
+    'Menu.Next.Again'           = '{0} nochmals'
+    'Menu.Next.Menu'            = 'Zurück zum Hauptmenü'
+    'Menu.Next.Close'           = 'Schliessen'
+    'Menu.Next.Prompt'          = 'Nummer'
+    'Menu.SignOut'              = 'Die gespeicherte Anmeldung wird entfernt ...'
+
     'Menu.ShowThis'             = 'Zeige dieses Fenster der Person, die dir diese Datei geschickt hat.'
     'Menu.Failed.Title'         = 'Das Tool wurde unerwartet abgebrochen.'
     'Menu.None.Title'           = 'In {0} gibt es keine Tools, also gibt es nichts auszuführen.'

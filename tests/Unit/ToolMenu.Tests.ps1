@@ -144,6 +144,41 @@ Describe 'Where the menu keeps a tool''s settings' -Skip:(-not $canRunWindowsPow
     }
 }
 
+Describe 'What comes after a tool' -Skip:(-not $canRunWindowsPowerShell) {
+
+    BeforeAll {
+        # The list tool stops at the site question, which is left empty.
+        Remove-Item -LiteralPath (Join-Path $script:Folder 'list-to-pdf.xml') -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'asks in <Language>, and runs the same tool again on 1' -ForEach @(
+        @{ Language = 'en'; Question = '*What next?*SharePoint list to PDF again*Close*'; Said = 'Printing a list means signing in' }
+        @{ Language = 'de'; Question = '*Wie weiter?*nochmals*Schliessen*'; Said = 'Zum Drucken einer Liste' }
+    ) {
+        $result = Invoke-Menu -Language $Language -Tool 'ListToPdf' -Answer '', '1', '', '2'
+
+        $result.Text | Should -BeLike $Question
+        ([regex]::Matches($result.Text, $Said)).Count | Should -Be 2
+        $result.Code | Should -Be 2
+    }
+
+    It 'offers the other tool and the main menu, and shows the menu again' {
+        $result = Invoke-Menu -Language 'en' -Answer '1', '', '3', '1', '', '4'
+
+        $result.Text | Should -BeLike '*What next?*Upload checker*Back to the main menu*Close*'
+        ([regex]::Matches($result.Text, 'What would you like to do\?')).Count | Should -Be 2
+        ([regex]::Matches($result.Text, 'Printing a list means signing in')).Count | Should -Be 2
+    }
+
+    It 'has no main menu for a launcher of one tool' {
+        (Invoke-Menu -Language 'en' -Tool 'ListToPdf' -Answer '', '2').Text | Should -Not -BeLike '*main menu*'
+    }
+
+    It 'comes to an end when there is nothing more to read' {
+        (Invoke-Menu -Language 'en' -Tool 'ListToPdf' -Answer '').Code | Should -Be 2
+    }
+}
+
 Describe 'The tool menu, as a numbered list' -Skip:(-not $canRunWindowsPowerShell) {
 
     It 'asks in English, and names the tool in English' {
