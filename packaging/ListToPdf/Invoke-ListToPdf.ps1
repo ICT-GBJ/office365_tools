@@ -175,6 +175,71 @@ function Read-Choice {
     }
 }
 
+# Yes or No, No on Enter.
+function Read-YesNo {
+    param(
+        [string]$Question
+    )
+
+    while ($true) {
+        Write-Host ''
+        $answer = "$(Read-Host ('  ' + $Question + ' ' + (Get-LauncherString 'ListPdf.Prompt.YesNo.DefaultNo')))".Trim()
+        if (-not $answer -or $answer -in 'n', 'no', 'nein') { return $false }
+        if ($answer -in 'y', 'yes', 'j', 'ja') { return $true }
+    }
+}
+
+# Shows every column with its width and asks which to change, until Enter.
+# Returns the widths that were changed, column to width, such as @{ Title = '40mm' }.
+function Read-ColumnWidth {
+    param(
+        [object[]]$Column
+    )
+
+    $changed = @{}
+    while ($true) {
+        Write-Host ''
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Width.Intro')) -ForegroundColor Cyan
+        for ($i = 0; $i -lt $Column.Count; $i++) {
+            $width = $Column[$i].Width
+            if ($changed.ContainsKey($Column[$i].Column)) {
+                $width = Get-LauncherString 'ListPdf.Run.Width.Changed' $changed[$Column[$i].Column]
+            }
+            Write-Host ('    {0,3}) {1}: {2}' -f ($i + 1), $Column[$i].Heading, $width)
+        }
+
+        Write-Host ''
+        $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Width.Which')))".Trim()
+        if (-not $answer) { return $changed }
+
+        $number = 0
+        if (-not [int]::TryParse($answer, [ref]$number) -or $number -lt 1 -or $number -gt $Column.Count) {
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Choice.Invalid' $Column.Count)) -ForegroundColor Yellow
+            continue
+        }
+        $picked = $Column[$number - 1]
+
+        while ($true) {
+            $typed = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Width.New' $picked.Heading)))".Trim()
+            if (-not $typed) { break }
+
+            # Millimetres unless a percent sign says part of the page; a comma
+            # is a decimal point.
+            $match = [regex]::Match($typed, '^(?<n>\d{1,3}([.,]\d+)?)\s*(?<u>mm|%)?$')
+            if ($match.Success) {
+                $value = [double]::Parse($match.Groups['n'].Value.Replace(',', '.'), [cultureinfo]::InvariantCulture)
+                $unit = if ($match.Groups['u'].Value) { $match.Groups['u'].Value } else { 'mm' }
+                $most = if ($unit -eq '%') { 90 } else { 400 }
+                if ($value -ge 5 -and $value -le $most) {
+                    $changed[$picked.Column] = [string]::Format([cultureinfo]::InvariantCulture, '{0:0.#}{1}', $value, $unit)
+                    break
+                }
+            }
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Width.Invalid')) -ForegroundColor Yellow
+        }
+    }
+}
+
 function Open-OutputFolder {
     param(
         [string]$Path
@@ -422,6 +487,19 @@ try {
     }
     if ($chosenView) { $arguments['View'] = $chosenView.Id.ToString() }
     if ($why) { $arguments['Reason'] = $why }
+
+    # -- How wide --------------------------------------------------------------
+    if (-not $NoPrompt -and (Read-YesNo -Question (Get-LauncherString 'ListPdf.Run.Width.Question'))) {
+        $step = Get-LauncherString 'ListPdf.Run.Step.Widths' $List
+        $widthArguments = @{ Library = $List; Orientation = $Orientation; PaperSize = $PaperSize }
+        if ($chosenView) { $widthArguments['View'] = $chosenView.Id.ToString() }
+        $columns = @(Get-SpoListColumnWidth @widthArguments)
+
+        if ($columns.Count -gt 0) {
+            $widths = Read-ColumnWidth -Column $columns
+            if ($widths.Count -gt 0) { $arguments['ColumnWidth'] = $widths }
+        }
+    }
     # One string with commas, because that is what survives pwsh -File.
     $sortColumns = @("$SortBy" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     if ($sortColumns.Count -gt 0) { $arguments['SortBy'] = $sortColumns }

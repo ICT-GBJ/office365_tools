@@ -52,6 +52,9 @@ print. It only reads; it never changes anything in SharePoint.
    4, 4.1 and 4.2 are then printed under one heading for 4.
 4. Type why you are exporting it, or press Enter to leave that out. The reason goes
    on the first page.
+   Then it asks whether to change the width of columns. Answer `y` to see every
+   column with its width, pick one by its number and type the new width in
+   millimetres (`40`) or as a part of the page (`25%`); Enter on the number prints.
 5. You are asked where the PDF goes. Enter puts it into
    `Documents\Office365-Tools\Reports`; you can type another folder, or
    paste the address of a folder in a SharePoint document library to upload it

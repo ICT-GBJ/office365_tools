@@ -42,7 +42,8 @@ How to use it
        SharePoint names them. Enter takes the default view.
 
    You are also asked why you are exporting it. That goes on the first page.
-   Enter leaves it out.
+   Enter leaves it out. Then you can change the width of any column: answer y,
+   pick a column and type millimetres (40) or a part of the page (25%).
 
 4. You are asked where the PDF goes. Enter puts it into
    Documents\Office365-Tools\Reports. You can type another folder, or

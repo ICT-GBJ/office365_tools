@@ -787,6 +787,20 @@ Describe 'Reading a list, apart from printing it' {
         }
     }
 
+    It 'says the width each column would be printed at, in order' {
+        $widths = @(Get-SpoListColumnWidth -Library Protokoll -View Offen)
+
+        $widths.Column | Should -Be @('Title', 'Budget')
+        $widths.Heading | Should -Be @('Titel', 'Budget')
+        $widths | ForEach-Object { $_.Width | Should -Match '^\d+(\.\d+)?mm$' }
+    }
+
+    It 'has no widths to say for a view with no rows' {
+        Mock -ModuleName Office365Tools Export-SpoListItem { }
+
+        @(Get-SpoListColumnWidth -Library Protokoll) | Should -BeNullOrEmpty
+    }
+
     It 'refuses an -ItemLink column it does not print before it reads any item' {
         { Export-SpoListPdf -Library Protokoll -Field Budget -ItemLink Title -Path (Join-Path $script:ReadFolder 'd.pdf') -SkipVerification } |
             Should -Throw -ExpectedMessage "*'Title'*Budget*"

@@ -130,6 +130,13 @@ you the package.'
     'ListPdf.Run.View.None'              = 'This list has no stored view to choose from; all its columns are printed.'
 
     'ListPdf.Run.Reason.Prompt'          = 'Why are you exporting this? It is printed on the first page. Enter leaves it out'
+    'ListPdf.Run.Width.Question'         = 'Change the width of any column?'
+    'ListPdf.Run.Width.Intro'            = 'The columns and their widths:'
+    'ListPdf.Run.Width.Which'            = 'Number of the column to change (Enter: print)'
+    'ListPdf.Run.Width.New'              = 'New width of {0}, in millimetres (40) or of the page (25%). Enter keeps it'
+    'ListPdf.Run.Width.Changed'          = '{0} (changed)'
+    'ListPdf.Run.Width.Invalid'          = 'Type millimetres from 5 to 400, or a percentage from 5% to 90%.'
+    'ListPdf.Run.Step.Widths'            = 'reading the columns of ''{0}'''
 
     'ListPdf.Run.Printing'               = 'Printing {0} ...'
 

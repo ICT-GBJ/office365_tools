@@ -232,6 +232,9 @@ Export-SpoListPdf -Library Dienste -Path out/dienste.pdf `
     -GroupBy Gefaess -SortBy Datum -RowNumber -Subtitle 'Saison 2026/27'
 ```
 
+`Get-SpoListColumnWidth -Library Dienste` says what width each column would be
+given, before printing.
+
 **2. `-ColumnWidth` and `-Css`.** Every cell carries a `col-<column>` class
 built from the column's internal name, lower-cased, with anything that is not a
 letter or digit turned into a dash:

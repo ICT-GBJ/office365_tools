@@ -57,6 +57,10 @@ SharePoint.
    `<GroupByNumber>`: 4, 4.1 und 4.2 stehen dann unter einer Überschrift für 4.
 4. Tippe, warum du exportierst, oder drücke Enter, um das wegzulassen. Der Grund steht
    auf der ersten Seite.
+   Dann fragt es, ob die Breite von Spalten geändert werden soll. Mit `j` siehst du
+   jede Spalte mit ihrer Breite, wählst eine mit ihrer Nummer und tippst die neue
+   Breite in Millimetern (`40`) oder als Anteil der Seite (`25%`); Enter bei der
+   Nummer druckt.
 5. Du wirst gefragt, wohin das PDF soll. Enter legt es in
    `Documents\Office365-Tools\Reports` ab; du kannst einen anderen Ordner
    tippen oder die Adresse eines Ordners in einer SharePoint-Dokumentbibliothek

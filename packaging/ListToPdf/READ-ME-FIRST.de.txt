@@ -48,7 +48,9 @@ So benutzt du es
        Standardansicht.
 
    Ausserdem wirst du gefragt, warum du exportierst. Das steht auf der ersten
-   Seite. Enter lässt es weg.
+   Seite. Enter lässt es weg. Dann kannst du die Breite einer Spalte ändern:
+   Antworte mit j, wähle eine Spalte und tippe Millimeter (40) oder einen Anteil
+   der Seite (25%).
 
 4. Du wirst gefragt, wohin das PDF soll. Enter legt es in
    Documents\Office365-Tools\Reports ab. Du kannst einen anderen Ordner

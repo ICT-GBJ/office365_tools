@@ -1,4 +1,4 @@
-<#
+﻿<#
     Tests for "SharePoint list to PDF", the tool behind the menu: the launch
     stub that runs under Windows PowerShell 5.1, and the PowerShell 7 script it
     hands over to.
@@ -441,7 +441,8 @@ Describe 'The script that prints' {
 
         Should -Invoke Get-SpoListView -Times 1 -Exactly -ParameterFilter { $View -eq 'Offene Pendenzen' }
         Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { $Reason -eq 'Board meeting' }
-        Should -Invoke Read-Host -Times 0 -Exactly
+        # Only the question about column widths.
+        Should -Invoke Read-Host -Times 1 -Exactly
     }
 
     It 'splits the columns to sort by at the commas, and passes none when none are named' {
@@ -524,10 +525,41 @@ Describe 'The script that prints' {
         }
     }
 
+    It 'offers to change column widths, and passes none on Enter' {
+        Mock Get-SpoListColumnWidth { }
+
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true } -Answer '' | Should -Be 0
+
+        Should -Invoke Get-SpoListColumnWidth -Times 0 -Exactly
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { -not $ColumnWidth }
+    }
+
+    It 'shows every column with its width, and passes on the ones changed' {
+        Mock Get-SpoListColumnWidth {
+            [pscustomobject]@{ Column = 'Title'; Heading = 'Subject'; Width = '24.5mm' }
+            [pscustomobject]@{ Column = 'Budget'; Heading = 'Budgets'; Width = '80mm' }
+        }
+
+        # The default view; yes; column 7 does not exist; column 1: a width that
+        # is none, then 40 millimetres; column 2: 25.5 percent with a comma;
+        # Enter prints.
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; NoReason = $true } `
+            -Answer '', 'y', '7', '1', 'wide', '40', '2', '25,5 %', '' | Should -Be 0
+
+        $said = $global:ListPdfSaid -join "`n"
+        $said | Should -BeLike '*1) Subject: 24.5mm*2) Budgets: 80mm*'
+        $said | Should -BeLike '*40mm (changed)*'
+        Should -Invoke Get-SpoListColumnWidth -Times 1 -Exactly -ParameterFilter { $View -eq $global:ListPdfDefault.Id.ToString() -and $PaperSize -eq 'A4' }
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter {
+            $ColumnWidth.Count -eq 2 -and $ColumnWidth['Title'] -eq '40mm' -and $ColumnWidth['Budget'] -eq '25.5%'
+        }
+    }
+
     It 'asks for the reason, and leaves it out when Enter is pressed' {
         Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente' } -Answer '' | Should -Be 0
 
-        Should -Invoke Read-Host -Times 1 -Exactly
+        # The reason, then the question about column widths.
+        Should -Invoke Read-Host -Times 2 -Exactly
         Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { -not $Reason }
     }
 
@@ -540,7 +572,7 @@ Describe 'The script that prints' {
     It 'does not ask for a reason when told there is none' {
         Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true } | Should -Be 0
 
-        Should -Invoke Read-Host -Times 0 -Exactly
+        Should -Invoke Read-Host -Times 1 -Exactly
     }
 
     It 'asks which list, from the lists of the site, hidden ones left out' {

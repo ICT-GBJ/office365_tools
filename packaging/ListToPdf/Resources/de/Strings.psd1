@@ -131,6 +131,13 @@ geschickt hat.'
     'ListPdf.Run.View.None'              = 'Diese Liste hat keine gespeicherte Ansicht zur Auswahl; alle ihre Spalten werden gedruckt.'
 
     'ListPdf.Run.Reason.Prompt'          = 'Warum exportierst du das? Es steht auf der ersten Seite. Enter lässt es weg'
+    'ListPdf.Run.Width.Question'         = 'Die Breite einer Spalte ändern?'
+    'ListPdf.Run.Width.Intro'            = 'Die Spalten und ihre Breiten:'
+    'ListPdf.Run.Width.Which'            = 'Nummer der Spalte, die du ändern willst (Enter: drucken)'
+    'ListPdf.Run.Width.New'              = 'Neue Breite von {0}, in Millimetern (40) oder als Anteil der Seite (25%). Enter behält sie'
+    'ListPdf.Run.Width.Changed'          = '{0} (geändert)'
+    'ListPdf.Run.Width.Invalid'          = 'Tippe Millimeter von 5 bis 400, oder Prozent von 5% bis 90%.'
+    'ListPdf.Run.Step.Widths'            = 'Lesen der Spalten von ''{0}'''
 
     'ListPdf.Run.Printing'               = 'Drucke {0} ...'
 

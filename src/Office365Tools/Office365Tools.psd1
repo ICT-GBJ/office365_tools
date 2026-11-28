@@ -91,6 +91,7 @@
         'Export-SpoReport'
         'Export-SpoListPdf'
         'Get-SpoListView'
+        'Get-SpoListColumnWidth'
         'Test-SpoPdfContent'
     )
 

@@ -398,6 +398,7 @@ $Css
     }
     [void]$builder.AppendLine('</div>')
 
+    $automatic = @{}
     if ($rows.Count -eq 0) {
         [void]$builder.AppendLine('<div class="nothing">No rows matched. Nothing to print.</div>')
     }
@@ -535,5 +536,6 @@ $Css
         Digest      = $digest
         Attestation = $attestation
         FontSize    = $FontSize
+        Width       = $automatic
     }
 }
