@@ -25,9 +25,8 @@
     The release the launcher fetched. Defaults to the repository this script
     is in.
 .PARAMETER LauncherPath
-    The launcher itself. The settings files and the Reports folder live beside
-    it, where the person running it can find them. Defaults to the launcher
-    beside this script.
+    The launcher itself. The settings files live beside it, where the person
+    running it can find them. Defaults to the launcher beside this script.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File packaging\Start-Tool.ps1
 
@@ -59,7 +58,6 @@ if (-not $LauncherPath) { $LauncherPath = Join-Path $PSScriptRoot 'Office365-Too
 
 # Every folder in here with a tool.psd1 in it is a tool.
 $ToolFolder = 'packaging'
-$Reports    = 'Reports'
 
 $SETUP_PROBLEM = 2
 
@@ -85,18 +83,23 @@ function Write-Problem {
 # the language saved for the user, the Windows display language. The lookup is
 # the very file the module and the tools use, so none of them can drift.
 $languageFile = Join-Path $Root 'src\Office365Tools\Private\Shared\Language.ps1'
+$outputFile = Join-Path $Root 'src\Office365Tools\Private\Shared\OutputPath.ps1'
 
 # Nothing can be said in a language until this file is there, so this one
 # message is English only.
-if (-not (Test-Path -LiteralPath $languageFile)) {
-    Write-Problem -Title 'Part of the tools is missing.' -Detail @(
-        'Not found: src\Office365Tools\Private\Shared\Language.ps1',
-        '',
-        'Show this window to whoever sent you this file.')
-    exit $SETUP_PROBLEM
+foreach ($needed in $languageFile, $outputFile) {
+    if (-not (Test-Path -LiteralPath $needed)) {
+        Write-Problem -Title 'Part of the tools is missing.' -Detail @(
+            "Not found: $($needed.Substring($Root.Length).TrimStart('\'))",
+            '',
+            'Show this window to whoever sent you this file.')
+        exit $SETUP_PROBLEM
+    }
 }
 
 . $languageFile
+# Where the tools write unless told otherwise, the same rule the tools follow.
+. $outputFile
 
 $menuResources = @(
     (Join-Path $Root 'src\Office365Tools\Resources'),
@@ -695,7 +698,7 @@ try {
 
     $arguments = @{
         SettingsPath = $settingsPath
-        ReportFolder = (Join-Path $here $Reports)
+        ReportFolder = (Get-O365ReportFolder)
     }
 
     if ($Dropped) {

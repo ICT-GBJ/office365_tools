@@ -74,10 +74,16 @@
   <Reason>ask</Reason>
 
   <!-- ==== Where it goes ===================================================
-       OutputFolder  the folder the PDF is written to. Empty: the "Reports"
-                     folder beside the launcher. The folder opens when the PDF
-                     is ready. -->
-  <OutputFolder></OutputFolder>
+       OutputFolder  where the PDF goes: a folder on this computer, or the
+                     address of a folder in a SharePoint document library, as
+                     your browser shows it, to upload it there.
+                     "ask", or empty, asks every time; Enter takes
+                     Documents\Office365-Tools\Reports.
+                     A folder inside a copy of these tools is refused, so that
+                     what a list holds cannot end up beside the program.
+                     The folder opens when the PDF is ready.
+                     Default: ask -->
+  <OutputFolder>ask</OutputFolder>
 
   <!-- Language of the messages: en (English), de (Deutsch) or auto.
        Leave it empty or "auto" and the language you chose for the tools is

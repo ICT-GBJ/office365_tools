@@ -72,6 +72,7 @@
         'Test-SpoPathLength'
         'Compare-SpoFolder'
         'ConvertFrom-SpoAddress'
+        'Add-SpoDocument'
         'Get-SpoFileDraft'
         'Publish-SpoFileDraft'
 

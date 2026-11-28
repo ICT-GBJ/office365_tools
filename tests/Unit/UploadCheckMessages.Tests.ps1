@@ -109,9 +109,12 @@ BeforeAll {
 
         $saved = $env:O365_LANGUAGE
         $savedPath = $env:O365_SETTINGS_PATH
+        $savedReports = $env:O365_REPORT_FOLDER
         try {
             $env:O365_LANGUAGE = $Language
             $env:O365_SETTINGS_PATH = $SettingsFile
+            # Never the real Documents folder, whatever a run reaches.
+            $env:O365_REPORT_FOLDER = Join-Path $script:Folder 'default-reports'
             if ($Answer) {
                 $output = $Answer | & powershell.exe @arguments 2>&1
             }
@@ -123,6 +126,7 @@ BeforeAll {
         finally {
             $env:O365_LANGUAGE = $saved
             $env:O365_SETTINGS_PATH = $savedPath
+            $env:O365_REPORT_FOLDER = $savedReports
         }
     }
 }
@@ -371,6 +375,17 @@ Describe 'The upload checker launcher, handing its language to the checker' -Ski
         $result.Code | Should -Be 0
         $result.Text | Should -BeLike '*Pre-flight:*'
         $result.Text | Should -BeLike '*Ready to upload.*'
+    }
+
+    It 'refuses to write the reports into a copy of the tools, in <Language>' -ForEach @(
+        @{ Language = 'en'; Said = '*reports cannot go to*' }
+        @{ Language = 'de'; Said = '*Berichte k*nnen nicht nach*' }
+    ) {
+        $result = Invoke-Launcher -Xml $script:PreFlight -Language $Language -ReportFolder (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path 'out')
+
+        $result.Code | Should -Be 2
+        $result.Text | Should -BeLike $Said
+        $result.Text | Should -Not -BeLike '*Ready to upload.*'
     }
 
     It 'has the checker report in German when the launcher is in German' {

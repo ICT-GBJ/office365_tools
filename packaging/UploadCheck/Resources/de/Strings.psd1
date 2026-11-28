@@ -7,6 +7,10 @@
     # Diese Datei bleibt UTF-8 mit Byte-Order-Mark: Windows PowerShell 5.1 liest
     # sie sonst als ANSI und macht aus Umlauten Zeichensalat.
 
+    'Upload.Reports.Inside.Title'        = 'Die Berichte können nicht nach {0}.'
+    'Upload.Reports.Inside.Body'         = 'Der Ordner liegt in einer Kopie dieser Tools ({0}), wo nichts landen darf, was eine Prüfung findet.
+Wähle einen anderen Ordner.'
+
     'Upload.SignIn.Missing.Title'        = 'Um zu prüfen, was angekommen ist, muss ich mich anmelden, und mir fehlen dafür Angaben.'
 
     'Upload.SignIn.Missing.Needed'       = 'Es fehlt noch:

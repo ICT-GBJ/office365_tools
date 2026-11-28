@@ -44,8 +44,11 @@ How to use it
    You are also asked why you are exporting it. That goes on the first page.
    Enter leaves it out.
 
-4. The PDF is written to the "Reports" folder beside the launcher, and the
-   folder opens with the PDF selected.
+4. You are asked where the PDF goes. Enter puts it into
+   Documents\Office365-Tools\Reports. You can type another folder, or
+   paste the address of a folder in a SharePoint document library to upload it
+   there. A folder inside a copy of these tools is refused. The folder opens
+   when the PDF is ready.
 
    If the view has no rows, no PDF is written. If the check of the finished PDF
    finds a value missing, it says so and tells you not to rely on the file.

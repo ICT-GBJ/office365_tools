@@ -21,15 +21,15 @@
     nothing about what 7 can load.
 .PARAMETER Folder
     Folder the PDF is written to, overriding the one in list-to-pdf.xml. This
-    is what a folder dragged onto the launcher arrives as.
+    is what a folder dragged onto the launcher arrives as. A folder inside a copy
+    of these tools is refused.
 .PARAMETER SettingsPath
     Path to the settings file. Defaults to list-to-pdf.xml beside this script.
     The launcher passes the one beside itself, which is the one people edit.
 .PARAMETER ReportFolder
-    Folder the PDF goes into when neither -Folder nor <OutputFolder> names one.
-    The launcher passes the one beside itself: a copy fetched from GitHub lives
-    in the user's AppData and is replaced on every run, which is no place for
-    something a person is meant to open. Defaults to the repository's out/.
+    Folder offered for the PDF when neither -Folder nor <OutputFolder> names a
+    place; asked then, with this as the answer to Enter. The launcher passes
+    Documents\Office365-Tools\Reports, which is also the default.
 .PARAMETER Language
     en or de, overriding the settings and the saved choice.
 .PARAMETER NoPrompt
@@ -118,7 +118,7 @@ $resources = @(
 
 # Nothing can be said in a language until the shared files and the English
 # texts are there, so this one message is English only.
-$needed = @('Language.ps1', 'ClientId.ps1') | ForEach-Object { Join-Path $shared $_ }
+$needed = @('Language.ps1', 'ClientId.ps1', 'OutputPath.ps1') | ForEach-Object { Join-Path $shared $_ }
 $needed += $resources | ForEach-Object { Join-Path $_ 'en\Strings.psd1' }
 $absent = @($needed | Where-Object { -not (Test-Path -LiteralPath $_) })
 
@@ -137,6 +137,7 @@ if ($absent.Count -gt 0) {
 # same files, so the two cannot drift. They need no module and no PowerShell 7.
 . (Join-Path $shared 'Language.ps1')
 . (Join-Path $shared 'ClientId.ps1')
+. (Join-Path $shared 'OutputPath.ps1')
 
 function Get-LauncherString {
     param(
@@ -295,10 +296,13 @@ if ($match.Count -eq 0) {
 $paperSize = $match[0]
 
 # -- Where the PDF goes ------------------------------------------------------
+# A folder, or the address of a SharePoint folder. When neither the call nor
+# the settings name one, the printer asks, offering the default.
 $outputFolder = $Folder
 if (-not $outputFolder) { $outputFolder = Get-Setting -Name 'OutputFolder' }
+$askTarget = -not $outputFolder
 if (-not $outputFolder) { $outputFolder = $ReportFolder }
-if (-not $outputFolder) { $outputFolder = Join-Path $root 'out' }
+if (-not $outputFolder) { $outputFolder = Get-O365ReportFolder }
 
 # A path pasted from Explorer arrives wrapped in quotes, and a trailing
 # backslash confuses the command line further down.
@@ -441,6 +445,10 @@ if ($settings.ContainsKey('Reason') -and $settings['Reason'].ToLower() -eq 'none
 else {
     $reason = Get-Setting -Name 'Reason'
     if ($reason) { $arguments += @('-Reason', $reason) }
+}
+
+if ($askTarget -and -not $NoPrompt) {
+    $arguments += '-AskTarget'
 }
 
 if ($NoPrompt) {

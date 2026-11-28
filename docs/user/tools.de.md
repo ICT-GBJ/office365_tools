@@ -46,8 +46,15 @@ SharePoint.
    `<GroupByNumber>`: 4, 4.1 und 4.2 stehen dann unter einer Überschrift für 4.
 4. Tippe, warum du exportierst, oder drücke Enter, um das wegzulassen. Der Grund steht
    auf der ersten Seite.
-5. Das PDF liegt im Ordner `Reports` neben dem Starter, und der Ordner öffnet sich mit
-   dem PDF markiert.
+5. Du wirst gefragt, wohin das PDF soll. Enter legt es in
+   `Documents\Office365-Tools\Reports` ab; du kannst einen anderen Ordner
+   tippen oder die Adresse eines Ordners in einer SharePoint-Dokumentbibliothek
+   einfügen, dann wird es dorthin hochgeladen (und auf dem Computer bleibt keine
+   Kopie). Ein Ordner in einer Kopie dieser Tools wird abgelehnt, damit nie beim
+   Programm landet, was in einer Liste steht. `<OutputFolder>` in
+   `list-to-pdf.xml` nennt einen Ort, dann wird nicht gefragt. Der Ordner öffnet
+   sich, wenn das PDF fertig ist; eine Datei in SharePoint wird nicht ersetzt, die
+   neue bekommt die Uhrzeit an den Namen.
 
 Die erste Seite sagt, was exportiert wurde, wann, von wem (dein Name, aus der
 Anmeldung) und warum. Das Papier ist A4 quer; `list-to-pdf.xml` bietet auch A3, A5,
@@ -92,7 +99,7 @@ angekommen ist. Die Prüfung liest nur und verändert nie etwas.
    **Upload-Prüfung**.
 2. Wähle den Ordner und dann, was passieren soll: vor dem Hochladen prüfen, nach dem
    Hochladen prüfen, ob alles angekommen ist, oder beides.
-3. Lies den Bericht im Ordner `Reports` neben dem Starter. Rot heisst: Das musst du
+3. Lies den Bericht in `Documents\Office365-Tools\Reports`. Rot heisst: Das musst du
    vor dem Hochladen beheben.
 
 Die Prüfung vor dem Hochladen braucht keine Anmeldung. Für die Prüfung danach

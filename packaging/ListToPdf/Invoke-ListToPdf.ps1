@@ -12,9 +12,10 @@
     reason for the export. The PDF is Export-SpoListPdf's, so every value on it
     has been looked for in the finished file.
 
-    The folder the PDF is in opens only when the export worked. A list with no
-    rows writes no PDF, and a PDF that failed its own check is not announced as
-    finished.
+    The folder the PDF is in opens only when the export worked -- on this
+    computer, or in the browser when it was uploaded. A list with no rows writes
+    no PDF, and a PDF that failed its own check is neither announced as finished
+    nor uploaded.
 
     Exit codes: 0 done, 1 the export did not work, 2 the setup is wrong.
 .PARAMETER SiteUrl
@@ -32,7 +33,11 @@
     Column holding numbers such as 4 and 4.1; each item is printed with its
     sub-items under one heading. Omitted: no groups.
 .PARAMETER OutputFolder
-    Folder the PDF is written to. Created when it is not there.
+    Folder the PDF is written to, created when it is not there, or the address of
+    a folder in a SharePoint document library to upload it to. A folder inside a
+    copy of these tools is refused.
+.PARAMETER AskTarget
+    Ask where the PDF goes, offering -OutputFolder.
 .PARAMETER Orientation
     Landscape (the default) or Portrait.
 .PARAMETER PaperSize
@@ -87,6 +92,9 @@ param(
     [switch]$NoReason,
 
     [Parameter()]
+    [switch]$AskTarget,
+
+    [Parameter()]
     [ValidateSet('en', 'de', 'auto')]
     [string]$Language,
 
@@ -105,6 +113,9 @@ if (-not (Get-Module -Name Office365Tools)) {
 if ($Language) {
     Set-O365Language -Language $Language -SessionOnly -WhatIf:$false
 }
+
+# Where the tools may write: the same rule the other launcher scripts follow.
+. (Join-Path $PSScriptRoot '..' '..' 'src' 'Office365Tools' 'Private' 'Shared' 'OutputPath.ps1')
 
 function Get-LauncherString {
     param(
@@ -177,23 +188,118 @@ function Open-OutputFolder {
     }
 }
 
+# Why the PDF cannot go to -Target, as a title and its detail; nothing when it
+# can. A SharePoint folder is only read here; it is reached after signing in.
+function Get-TargetProblem {
+    param(
+        [string]$Target
+    )
+
+    if ($Target -match '^https?://') {
+        $address = $null
+        try { $address = ConvertFrom-SpoAddress -Address $Target }
+        catch {
+            return @{ Title = (Get-LauncherString 'ListPdf.Run.Target.NotFolder.Title' $Target); Detail = @($_.Exception.Message) }
+        }
+        if (-not $address.Library -or $address.Library -in 'Lists', 'SitePages') {
+            return @{ Title = (Get-LauncherString 'ListPdf.Run.Target.NotFolder.Title' $Target); Detail = @() }
+        }
+        return
+    }
+
+    $copy = Get-O365ToolFolder -Path $Target
+    if ($copy) {
+        return @{
+            Title  = (Get-LauncherString 'ListPdf.Run.Target.Inside.Title' $Target)
+            Detail = @((Get-LauncherString 'ListPdf.Run.Target.Inside.Hint' $copy))
+        }
+    }
+
+    try {
+        $null = New-Item -ItemType Directory -Path $Target -Force
+        $probe = Join-Path $Target ".write-test-$([guid]::NewGuid().ToString('N'))"
+        [System.IO.File]::WriteAllText($probe, 'x')
+        Remove-Item -LiteralPath $probe -Force
+    }
+    catch {
+        return @{
+            Title  = (Get-LauncherString 'ListPdf.Run.Folder.Title' $Target)
+            Detail = @($_.Exception.Message, '', (Get-LauncherString 'ListPdf.Run.Folder.Hint'))
+        }
+    }
+}
+
+# What happens to a finished PDF: its folder is opened, or it is uploaded and
+# the temporary copy removed. Returns the exit code.
+function Complete-ToolExport {
+    param(
+        [string]$Path
+    )
+
+    if (-not $uploadTo) {
+        Open-OutputFolder -Path $Path
+        return 0
+    }
+
+    Write-Host ''
+    Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Upload.Uploading')) -ForegroundColor Cyan
+    try {
+        $sent = Add-SpoDocument -Path $Path -FolderUrl $uploadTo
+    }
+    catch {
+        # Kept, so the work is not lost; it is the only copy.
+        Write-Problem -Title (Get-LauncherString 'ListPdf.Run.Upload.Failed.Title') `
+            -Detail @($_.Exception.Message, '', (Get-LauncherString 'ListPdf.Run.Upload.Failed.Kept' $Path))
+        return 1
+    }
+
+    Remove-Item -LiteralPath (Split-Path -Parent $Path) -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Upload.Done' $sent.Url)) -ForegroundColor Green
+    try { Start-Process -FilePath $sent.FolderUrl }
+    catch { Write-Verbose "Could not open the folder: $($_.Exception.Message)" }
+
+    return 0
+}
+
 $pdfPath = $null
+# The SharePoint folder the PDF goes to; empty for a folder on this computer.
+$uploadTo = ''
 
 # What the run was doing, so a failure can say where it was.
 $step = ''
 
 try {
-    # -- Can the PDF be written at all? Found out before signing in. ----------
-    try {
-        $null = New-Item -ItemType Directory -Path $OutputFolder -Force
-        $probe = Join-Path $OutputFolder ".write-test-$([guid]::NewGuid().ToString('N'))"
-        [System.IO.File]::WriteAllText($probe, 'x')
-        Remove-Item -LiteralPath $probe -Force
+    # -- Where does it go, and can it? Found out before signing in. ------------
+    # Where nobody named a place, it is asked, and asked again until it will do.
+    $ask = $AskTarget -and -not $NoPrompt
+    if ($ask) {
+        Write-Host ''
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Target.Question')) -ForegroundColor Cyan
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Target.Help' $OutputFolder)) -ForegroundColor Gray
     }
-    catch {
-        Write-Problem -Title (Get-LauncherString 'ListPdf.Run.Folder.Title' $OutputFolder) `
-            -Detail @($_.Exception.Message, '', (Get-LauncherString 'ListPdf.Run.Folder.Hint'))
-        exit 2
+
+    while ($true) {
+        $target = $OutputFolder
+        if ($ask) {
+            $typed = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Target.Prompt')))".Trim().Trim('"')
+            if ($typed) { $target = $typed }
+        }
+
+        $problem = Get-TargetProblem -Target $target
+        if (-not $problem) { break }
+
+        Write-Problem -Title $problem.Title -Detail $problem.Detail
+        if (-not $ask) { exit 2 }
+    }
+
+    if ($target -match '^https?://') {
+        # Made in a temporary folder, uploaded, and removed.
+        $uploadTo = $target
+        $OutputFolder = Join-Path ([System.IO.Path]::GetTempPath()) "o365tools-upload-$([guid]::NewGuid().ToString('N'))"
+        $null = New-Item -ItemType Directory -Path $OutputFolder -Force
+    }
+    else {
+        $OutputFolder = $target
     }
 
     # -- The address ---------------------------------------------------------
@@ -366,8 +472,10 @@ try {
         Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.NotFullyVerified')) -ForegroundColor Yellow
     }
 
-    Open-OutputFolder -Path $pdfPath
-    exit 0
+    # Finished: nothing from here on may remove it.
+    $finished = $pdfPath
+    $pdfPath = $null
+    exit (Complete-ToolExport -Path $finished)
 }
 catch {
     # No half-written PDF is left to be mistaken for a result.

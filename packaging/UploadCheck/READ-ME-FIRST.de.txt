@@ -54,8 +54,8 @@ So benutzt du sie
    Trage die Adresse in upload-check.xml ein, dann fragt sie nicht mehr.
 
 4. Am Ende zeigt sie eine Zusammenfassung und den Namen des geschriebenen
-   Berichts. Nichts öffnet sich von selbst: Die Berichte warten im Ordner
-   "Reports" auf dich. Öffne die .html-Datei in einem Browser.
+   Berichts. Nichts öffnet sich von selbst: Die Berichte warten in
+   Documents\Office365-Tools\Reports. Öffne die .html-Datei in einem Browser.
 
 
 Die Sprache
@@ -146,7 +146,7 @@ Starte danach Check-Upload.cmd nochmals.
 
 Wohin die Berichte kommen
 -------------------------
-In den Ordner "Reports" neben Check-Upload.cmd, ein Unterordner pro Lauf. Alte
+In Documents\Office365-Tools\Reports, ein Unterordner pro Lauf. Alte
 Berichte werden nie gelöscht, du kannst also Läufe vergleichen oder einen einer
 Kollegin schicken -- die HTML-Datei ist in sich geschlossen und öffnet sich
 überall.

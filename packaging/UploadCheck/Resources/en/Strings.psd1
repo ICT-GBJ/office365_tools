@@ -7,6 +7,10 @@
     # Keep this file UTF-8 with a byte order mark: Windows PowerShell 5.1 reads
     # a file without one as ANSI and turns an umlaut into garbage.
 
+    'Upload.Reports.Inside.Title'        = 'The reports cannot go to {0}.'
+    'Upload.Reports.Inside.Body'         = 'That folder is inside a copy of these tools ({0}), where nothing a check found may end up.
+Choose another folder.'
+
     'Upload.SignIn.Missing.Title'        = 'Checking what arrived means signing in, and I am missing the details for that.'
 
     'Upload.SignIn.Missing.Needed'       = 'Still needed:

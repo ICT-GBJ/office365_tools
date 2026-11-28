@@ -26,9 +26,8 @@
     The launcher passes the one beside itself, which is the one people edit.
 .PARAMETER ReportFolder
     Folder the reports go into, each run in its own subfolder. The launcher
-    passes the one beside itself: a copy fetched from GitHub lives in the
-    user's AppData and is replaced on every run, which is no place for
-    something a person is meant to open. Defaults to the repository's out/.
+    passes Documents\Office365-Tools\Reports, which is also the default. A
+    folder inside a copy of these tools is refused.
 .PARAMETER NoPrompt
     Never ask anything: use the settings file as it stands and fail if
     something needed is missing. For scheduled runs.
@@ -358,7 +357,7 @@ $resources = @(
 
 # Nothing can be said in a language until the shared files and the English
 # texts are there, so this one message is English only.
-$needed = @('Language.ps1', 'ClientId.ps1') | ForEach-Object { Join-Path $shared $_ }
+$needed = @('Language.ps1', 'ClientId.ps1', 'OutputPath.ps1') | ForEach-Object { Join-Path $shared $_ }
 $needed += $resources | ForEach-Object { Join-Path $_ 'en\Strings.psd1' }
 $absent = @($needed | Where-Object { -not (Test-Path -LiteralPath $_) })
 
@@ -377,6 +376,7 @@ if ($absent.Count -gt 0) {
 # same files, so the two cannot drift. They need no module and no PowerShell 7.
 . (Join-Path $shared 'Language.ps1')
 . (Join-Path $shared 'ClientId.ps1')
+. (Join-Path $shared 'OutputPath.ps1')
 
 function Get-LauncherString {
     param(
@@ -619,6 +619,16 @@ if (-not (Test-Path -LiteralPath $Folder -PathType Container)) {
 Write-Host ''
 Write-Host ('  ' + (Get-LauncherString 'Upload.Folder.Shown' $Folder)) -ForegroundColor Green
 
+# -- Where the reports go ----------------------------------------------------
+if (-not $ReportFolder) { $ReportFolder = Get-O365ReportFolder }
+
+$copy = Get-O365ToolFolder -Path $ReportFolder
+if ($copy) {
+    Write-Problem -Title (Get-LauncherString 'Upload.Reports.Inside.Title' $ReportFolder) `
+        -Detail (Get-LauncherLines 'Upload.Reports.Inside.Body' $copy)
+    exit $SETUP_PROBLEM
+}
+
 # -- What to do --------------------------------------------------------------
 $mode = Get-Setting -Name 'Mode'
 
@@ -786,9 +796,7 @@ $arguments = @(
     '-NextStep', $nextStep
     '-Language', $script:Chosen.Language)
 
-if ($ReportFolder) {
-    $arguments += @('-OutputPath', (Join-Path $ReportFolder "upload-check-$(Get-Date -Format 'yyyyMMdd_HHmmss')"))
-}
+$arguments += @('-OutputPath', (Join-Path $ReportFolder "upload-check-$(Get-Date -Format 'yyyyMMdd_HHmmss')"))
 
 # Both phases: which files count is the same question before and after.
 if (-not (Read-Boolean -Name 'Subfolders' -Default $true)) {

@@ -50,8 +50,11 @@ So benutzt du es
    Ausserdem wirst du gefragt, warum du exportierst. Das steht auf der ersten
    Seite. Enter lässt es weg.
 
-4. Das PDF wird in den Ordner "Reports" neben dem Starter geschrieben, und der
-   Ordner öffnet sich mit dem PDF markiert.
+4. Du wirst gefragt, wohin das PDF soll. Enter legt es in
+   Documents\Office365-Tools\Reports ab. Du kannst einen anderen Ordner
+   tippen oder die Adresse eines Ordners in einer SharePoint-Dokumentbibliothek
+   einfügen, dann wird es dorthin hochgeladen. Ein Ordner in einer Kopie dieser
+   Tools wird abgelehnt. Der Ordner öffnet sich, wenn das PDF fertig ist.
 
    Hat die Ansicht keine Zeilen, wird kein PDF geschrieben. Fehlt bei der
    Prüfung des fertigen PDFs ein Wert, sagt das Tool es und rät, sich nicht auf

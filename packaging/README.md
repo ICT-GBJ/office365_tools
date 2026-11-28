@@ -117,7 +117,7 @@ failing to start. It takes:
 | Parameter | What the launcher passes |
 |---|---|
 | `-SettingsPath` | the settings file beside the launcher |
-| `-ReportFolder` | `Reports\` beside the launcher; one subfolder per run |
+| `-ReportFolder` | `Documents\Office365-Tools\Reports`; what a tool offers, one subfolder per run |
 | `-Folder` | a folder dropped onto the launcher, when there was one |
 | `-Language` | `en` or `de`, only when the person changed the language in the menu; otherwise nothing, and the tool works it out itself |
 | `-NoPrompt` | never passed by the launcher; for scheduled runs, which must not stop to ask |

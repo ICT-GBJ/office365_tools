@@ -254,13 +254,16 @@ exit 0
         New-ModuleManifest -Path (Join-Path $fake 'PnP.PowerShell.psd1') -ModuleVersion '1.0.0'
 
         function Invoke-HandOver {
-            param([string]$Body)
+            # -Unnamed: the settings name no folder, and the launcher offers one.
+            # -Prompting: run without -NoPrompt.
+            param([string]$Body, [switch]$Unnamed, [switch]$Prompting)
 
             $settings = Join-Path $script:Copy 'list-to-pdf.xml'
             $record = Join-Path $script:Copy 'arguments.txt'
             Remove-Item -LiteralPath $record -ErrorAction SilentlyContinue
 
-            $xml = "<ListToPdf><SiteUrl>https://contoso.sharepoint.com/sites/team</SiteUrl><ClientId>00000000-0000-0000-0000-000000000000</ClientId><OutputFolder>$(Join-Path $script:Copy 'out')</OutputFolder>$Body</ListToPdf>"
+            $folder = if (-not $Unnamed) { "<OutputFolder>$(Join-Path $script:Copy 'out')</OutputFolder>" }
+            $xml = "<ListToPdf><SiteUrl>https://contoso.sharepoint.com/sites/team</SiteUrl><ClientId>00000000-0000-0000-0000-000000000000</ClientId>$folder$Body</ListToPdf>"
             [System.IO.File]::WriteAllText($settings, $xml, (New-Object System.Text.UTF8Encoding($false)))
 
             $saved = @{ Record = $env:O365_HANDOVER_FILE; Modules = $env:PSModulePath; Language = $env:O365_LANGUAGE }
@@ -270,7 +273,10 @@ exit 0
                 $env:O365_LANGUAGE = 'en'
 
                 $stub = Join-Path $tool 'Start-ListToPdf.ps1'
-                $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $stub -SettingsPath $settings -NoPrompt 2>&1
+                $extra = @()
+                if (-not $Prompting) { $extra += '-NoPrompt' }
+                if ($Unnamed) { $extra += @('-ReportFolder', (Join-Path $script:Copy 'offered')) }
+                $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $stub -SettingsPath $settings @extra 2>&1
                 [pscustomobject]@{
                     Text      = ($output | Out-String)
                     Code      = $LASTEXITCODE
@@ -307,6 +313,17 @@ exit 0
         Get-HandedOver $result '-PaperSize' | Should -Be 'A4'
         Get-HandedOver $result '-OutputFolder' | Should -Be (Join-Path $script:Copy 'out')
         $result.Arguments | Should -Not -Contain '-NoReason'
+    }
+
+    It 'has the script ask where the PDF goes only when nothing names a place and it may ask' {
+        $named = Invoke-HandOver -Prompting
+        $unnamed = Invoke-HandOver -Unnamed -Prompting
+        $silent = Invoke-HandOver -Unnamed
+
+        $named.Arguments | Should -Not -Contain '-AskTarget'
+        $unnamed.Arguments | Should -Contain '-AskTarget'
+        Get-HandedOver $unnamed '-OutputFolder' | Should -Be (Join-Path $script:Copy 'offered')
+        $silent.Arguments | Should -Not -Contain '-AskTarget'
     }
 
     It 'passes the columns to sort by as one argument' {
@@ -441,6 +458,70 @@ Describe 'The script that prints' {
         Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; GroupByNumber = 'Chapter no.' } | Should -Be 0
 
         Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { $GroupByNumber -eq 'Chapter no.' }
+    }
+
+    It 'asks where the PDF goes, and takes the folder offered on Enter' {
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; AskTarget = $true } -Answer '' | Should -Be 0
+
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { $Path -like "$($global:ListPdfOutput)*" }
+    }
+
+    It 'asks again after a folder inside a copy of the tools, and says why' {
+        $elsewhere = Join-Path $script:Folder 'elsewhere'
+
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; AskTarget = $true } `
+            -Answer (Join-Path $script:RepoRoot 'out'), $elsewhere | Should -Be 0
+
+        ($global:ListPdfSaid -join "`n") | Should -BeLike '*is inside a copy of these tools*'
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { $Path -like "$elsewhere*" }
+    }
+
+    It 'stops before signing in for a place that will not do, where it may not ask' {
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; NoPrompt = $true; OutputFolder = (Join-Path $script:RepoRoot 'packaging') } | Should -Be 2
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; NoPrompt = $true; OutputFolder = 'https://contoso.sharepoint.com/sites/team' } | Should -Be 2
+
+        Should -Invoke Connect-O365 -Times 0 -Exactly
+        Should -Invoke Export-SpoListPdf -Times 0 -Exactly
+    }
+
+    Context 'uploading to a SharePoint folder' {
+
+        BeforeAll {
+            $script:Library = 'https://contoso.sharepoint.com/sites/team/Shared%20Documents/Protokolle'
+        }
+
+        BeforeEach {
+            $global:ListPdfPrinted = $null
+            Mock Export-SpoListPdf {
+                $global:ListPdfPrinted = $Path
+                Set-Content -LiteralPath $Path -Value 'pdf'
+                [pscustomobject]@{ Path = $Path; RowCount = 7; ColumnCount = 4; PageCount = 2; Verified = $true; Finding = @() }
+            }
+            Mock Add-SpoDocument { [pscustomobject]@{ Url = "$FolderUrl/x.pdf"; FolderUrl = $FolderUrl } }
+        }
+
+        AfterAll {
+            Remove-Variable -Name ListPdfPrinted -Scope Global -ErrorAction SilentlyContinue
+        }
+
+        It 'prints into a temporary folder, uploads, removes the copy and opens the folder' {
+            Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; OutputFolder = $script:Library } | Should -Be 0
+
+            $global:ListPdfPrinted | Should -BeLike (Join-Path ([System.IO.Path]::GetTempPath()) 'o365tools-upload-*')
+            Should -Invoke Add-SpoDocument -Times 1 -Exactly -ParameterFilter { $Path -eq $global:ListPdfPrinted -and $FolderUrl -eq $script:Library }
+            Test-Path -LiteralPath (Split-Path -Parent $global:ListPdfPrinted) | Should -BeFalse
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq $script:Library }
+        }
+
+        It 'keeps the PDF and says where it is when the upload fails' {
+            Mock Add-SpoDocument { throw 'no access' }
+
+            Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; OutputFolder = $script:Library } | Should -Be 1
+
+            $global:ListPdfPrinted | Should -Exist
+            ($global:ListPdfSaid -join "`n") | Should -BeLike "*no access*$($global:ListPdfPrinted)*"
+            Remove-Item -LiteralPath (Split-Path -Parent $global:ListPdfPrinted) -Recurse -Force
+        }
     }
 
     It 'asks for the reason, and leaves it out when Enter is pressed' {

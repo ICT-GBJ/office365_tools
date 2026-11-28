@@ -52,7 +52,8 @@ How to use it
    Put the address in upload-check.xml and it stops asking.
 
 4. It finishes with a summary on screen and the name of the report it wrote.
-   Nothing opens by itself: the reports wait for you in the "Reports" folder.
+   Nothing opens by itself: the reports wait for you in
+   Documents\Office365-Tools\Reports.
    Open the .html one in a browser.
 
 
@@ -141,7 +142,7 @@ Then run Check-Upload.cmd again.
 
 Where the reports go
 --------------------
-Into the "Reports" folder next to Check-Upload.cmd, one folder per run. Old
+Into Documents\Office365-Tools\Reports, one folder per run. Old
 reports are never deleted, so you can compare runs or send one to a colleague
 -- the HTML file is self-contained and opens anywhere.
 

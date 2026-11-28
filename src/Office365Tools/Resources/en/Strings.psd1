@@ -644,6 +644,14 @@
 
     'Helper.Print.Failed'                                      = '''{0}'' exited without writing ''{1}'' in either headless mode. Run the same command by hand without --headless to see what it says, or pass -KeepHtml and print the HTML from a browser.'
 
+    'Library.Upload.NotLibrary'                                = 'This is not a folder in a document library: {0}'
+
+    'Library.Upload.Action'                                    = 'Upload the file'
+
+    'Library.Upload.Mismatch'                                  = '''{0}'' did not arrive whole: its size in SharePoint differs.'
+
+    'Library.Upload.Done'                                      = 'Uploaded ''{0}'' to {1}.'
+
     'Helper.DocSetMap.Reading'                                 = 'Reading items of ''{0}''.'
 
     'Helper.DocSetMap.Read'                                    = 'Read {0} item(s) from ''{1}''.'

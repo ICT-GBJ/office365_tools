@@ -644,6 +644,14 @@
 
     'Helper.Print.Failed'                                      = '''{0}'' wurde in keinem der beiden Headless-Modi beendet, ohne ''{1}'' zu schreiben. Führe denselben Befehl von Hand ohne --headless aus, um zu sehen, was er meldet, oder gib -KeepHtml an und drucke das HTML aus einem Browser.'
 
+    'Library.Upload.NotLibrary'                                = 'Das ist kein Ordner in einer Dokumentbibliothek: {0}'
+
+    'Library.Upload.Action'                                    = 'Die Datei hochladen'
+
+    'Library.Upload.Mismatch'                                  = '''{0}'' kam nicht vollständig an: Die Grösse in SharePoint ist anders.'
+
+    'Library.Upload.Done'                                      = '''{0}'' nach {1} hochgeladen.'
+
     'Helper.DocSetMap.Reading'                                 = 'Die Elemente von ''{0}'' werden gelesen.'
 
     'Helper.DocSetMap.Read'                                    = '{0} Element(e) aus ''{1}'' gelesen.'

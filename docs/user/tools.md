@@ -43,8 +43,14 @@ print. It only reads; it never changes anything in SharePoint.
    4, 4.1 and 4.2 are then printed under one heading for 4.
 4. Type why you are exporting it, or press Enter to leave that out. The reason goes
    on the first page.
-5. The PDF is in the `Reports` folder next to the launcher, and the folder opens
-   with it selected.
+5. You are asked where the PDF goes. Enter puts it into
+   `Documents\Office365-Tools\Reports`; you can type another folder, or
+   paste the address of a folder in a SharePoint document library to upload it
+   there (then no copy stays on the computer). A folder inside a copy of these
+   tools is refused, so that what a list holds never ends up beside the program.
+   `<OutputFolder>` in `list-to-pdf.xml` names a place and stops the question. The
+   folder opens when the PDF is ready; a file already in SharePoint is not
+   replaced, the new one gets the time added to its name.
 
 The first page says what was exported, when, by whom (your name, from the
 sign-in) and why. The paper is A4 landscape; `list-to-pdf.xml` also offers A3, A5,
@@ -87,7 +93,7 @@ that everything arrived. It only looks; it never changes anything.
    With `Office365-Tools.cmd`, click **Upload checker** in the window instead.
 2. Pick the folder, then choose what to do: check before uploading, check that
    it arrived, or both.
-3. Read the report in the `Reports` folder next to the launcher. Red means fix it before uploading.
+3. Read the report in `Documents\Office365-Tools\Reports`. Red means fix it before uploading.
 
 Checking before uploading needs no sign-in. Checking afterwards asks you to sign
 in with your work account.
