@@ -297,57 +297,16 @@ function Export-SpoListPdf {
         $documentTitle = $Title
 
         if ($PSCmdlet.ParameterSetName -eq 'List') {
-            Assert-SpoConnection | Out-Null
-            $list = Resolve-SpoList -Identity $Library
+            $selection = Resolve-SpoListSelection -Library $Library -View $View -Field $Field
+            $list = $selection.List
+            $columns = @($selection.Column)
+            $header = $selection.Header
+            $richColumns = @($selection.RichText)
+            $viewTitle = $selection.ViewTitle
 
-            if (-not $documentTitle) { $documentTitle = $list.Title }
-
-            $viewFields = @()
-            $viewQuery = $null
-            $viewTitle = ''
-            if ($View) {
-                # The name someone typed, mapped to the view it belongs to.
-                $listView = Resolve-SpoView -List $list -Identity $View
-                Write-O365Log (Get-O365String 'Pdf.Export.ViewResolved' $listView.Title $listView.Id) 'Info'
-
-                $viewFields = @($listView.ViewFields)
-                $viewQuery = $listView.ViewQuery
-                $viewTitle = $listView.Title
-                if (-not $Title) { $documentTitle = "$($list.Title) - $($listView.Title)" }
+            if (-not $documentTitle) {
+                $documentTitle = if ($viewTitle) { "$($list.Title) - $viewTitle" } else { $list.Title }
             }
-
-            # Display names, so the page reads the way the list does. Internal
-            # names are what everything else here works in, because that is
-            # what a value can be looked up by.
-            $listFields = @(Get-PnPField -List $list)
-            foreach ($listField in $listFields) {
-                $header[$listField.InternalName] = $listField.Title
-            }
-
-            # Enhanced rich text columns hold HTML. Knowing which they are is
-            # what lets them print as text with their links instead of tags.
-            $richColumns = @($listFields |
-                    Where-Object {
-                        $_.PSObject.Properties['TypeAsString'] -and $_.TypeAsString -eq 'Note' -and
-                        $_.PSObject.Properties['SchemaXml'] -and "$($_.SchemaXml)" -match 'RichText="TRUE"'
-                    } |
-                    ForEach-Object { $_.InternalName })
-
-            $columns = if ($Field) {
-                $Field
-            }
-            elseif ($viewFields.Count -gt 0) {
-                @($viewFields | Where-Object { $_ -notin 'LinkTitleNoMenu', 'LinkTitle2', 'Edit', 'DocIcon', 'LinkFilename' })
-            }
-            else {
-                @($listFields |
-                        Where-Object { -not $_.Hidden -and $_.InternalName -notin 'ContentType', 'Attachments', '_UIVersionString' } |
-                        ForEach-Object { $_.InternalName })
-            }
-
-            # LinkTitle is the view's clickable title column; the value lives
-            # in Title, and asking for LinkTitle gets an empty cell.
-            $columns = @($columns | ForEach-Object { if ($_ -eq 'LinkTitle') { 'Title' } else { $_ } } | Select-Object -Unique)
 
             # -ItemLink: the column that should take the reader back to the
             # item it came from. Built here rather than by the caller, because
@@ -390,20 +349,7 @@ function Export-SpoListPdf {
                 }
             }
 
-            # Structured, so a person still carries an address and the page can
-            # link the name to it.
-            $itemArguments = @{ Library = $list.Title; Field = $columns; Structured = $true }
-            if ($viewQuery) {
-                # The view's own filter and sort, so the PDF is the view rather
-                # than the list. RowLimit is left out on purpose: a view that
-                # pages on screen still prints whole.
-                $itemArguments['Query'] = "<View><Query>$viewQuery</Query></View>"
-            }
-            else {
-                $itemArguments['PageSize'] = $PageSize
-            }
-
-            $rows = @(Export-SpoListItem @itemArguments)
+            $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize)
         }
         else {
             $rows = @($collected)

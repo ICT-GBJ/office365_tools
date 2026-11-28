@@ -711,6 +711,90 @@ Describe 'Export-SpoListPdf, given a view by name' {
     }
 }
 
+Describe 'Reading a list, apart from printing it' {
+
+    BeforeAll {
+        $script:ReadFolder = Join-Path ([System.IO.Path]::GetTempPath()) "o365-listread-$([guid]::NewGuid().ToString('N'))"
+        New-Item -Path $script:ReadFolder -ItemType Directory -Force | Out-Null
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:ReadFolder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeEach {
+        Mock -ModuleName Office365Tools Assert-SpoConnection { $true }
+        Mock -ModuleName Office365Tools Resolve-SpoList { [pscustomobject]@{ Title = 'Protokoll'; Id = [guid]::NewGuid() } }
+        Mock -ModuleName Office365Tools Get-PnPView {
+            [pscustomobject]@{
+                Id = [guid]::NewGuid(); Title = 'Offen'; DefaultView = $false; Hidden = $false; PersonalView = $false
+                ViewFields = @('LinkTitle', 'DocIcon', 'Budget', 'Title'); ViewQuery = '<OrderBy><FieldRef Name="ID"/></OrderBy>'
+            }
+        }
+        Mock -ModuleName Office365Tools Get-PnPField {
+            [pscustomobject]@{ InternalName = 'Title'; Title = 'Titel'; Hidden = $false; TypeAsString = 'Text'; SchemaXml = '<Field/>' }
+            [pscustomobject]@{ InternalName = 'Budget'; Title = 'Budget'; Hidden = $false; TypeAsString = 'Note'; SchemaXml = '<Field RichText="TRUE" />' }
+            [pscustomobject]@{ InternalName = 'ContentType'; Title = 'Inhaltstyp'; Hidden = $false; TypeAsString = 'Computed'; SchemaXml = '<Field/>' }
+            [pscustomobject]@{ InternalName = 'Attachments'; Title = 'Anlagen'; Hidden = $false; TypeAsString = 'Attachments'; SchemaXml = '<Field/>' }
+            [pscustomobject]@{ InternalName = 'Geheim'; Title = 'Geheim'; Hidden = $true; TypeAsString = 'Text'; SchemaXml = '<Field/>' }
+        }
+        Mock -ModuleName Office365Tools Get-PnPWeb { [pscustomobject]@{ CurrentUser = [pscustomobject]@{ Title = 'Pat Example' } } }
+        Mock -ModuleName Office365Tools Export-SpoListItem { [pscustomobject]@{ ID = 1; Title = 'Erster'; Budget = 'ja' } }
+        Mock -ModuleName Office365Tools Invoke-SpoBrowserPrint { [pscustomobject]@{ Browser = 'test' } }
+    }
+
+    It 'prints the visible columns, without the content type and attachments, when nothing names any' {
+        $result = Export-SpoListPdf -Library Protokoll -Path (Join-Path $script:ReadFolder 'a.pdf') -SkipVerification -KeepHtml
+
+        $result.Column | Should -Be @('Title', 'Budget')
+        (Get-Content -LiteralPath $result.HtmlPath -Raw -Encoding utf8) | Should -Match '<h1[^>]*>Protokoll<'
+    }
+
+    It 'reads the whole list in pages when no view filters it' {
+        $null = Export-SpoListPdf -Library Protokoll -Path (Join-Path $script:ReadFolder 'b.pdf') -PageSize 200 -SkipVerification
+
+        Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 1 -Exactly -ParameterFilter {
+            $Library -eq 'Protokoll' -and $Structured -and $PageSize -eq 200 -and -not $Query
+        }
+    }
+
+    It 'takes -Field over the columns of a view, and still the view''s filter' {
+        $result = Export-SpoListPdf -Library Protokoll -View Offen -Field Budget -Path (Join-Path $script:ReadFolder 'c.pdf') -SkipVerification
+
+        $result.Column | Should -Be @('Budget')
+        Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 1 -Exactly -ParameterFilter { $Query -like '*OrderBy*' }
+    }
+
+    It 'describes a selection by its columns, headings and rich text, without reading an item' {
+        InModuleScope Office365Tools {
+            $selection = Resolve-SpoListSelection -Library Protokoll -View Offen
+
+            $selection.Column | Should -Be @('Title', 'Budget')
+            $selection.ViewTitle | Should -Be 'Offen'
+            $selection.Header['Title'] | Should -Be 'Titel'
+            $selection.RichText | Should -Be @('Budget')
+        }
+
+        Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 0 -Exactly
+    }
+
+    It 'reads the rows of a selection, which any output format can then take' {
+        InModuleScope Office365Tools {
+            $rows = @(Read-SpoListRow -Selection (Resolve-SpoListSelection -Library Protokoll))
+
+            $rows.Count | Should -Be 1
+            $rows[0].Title | Should -Be 'Erster'
+        }
+    }
+
+    It 'refuses an -ItemLink column it does not print before it reads any item' {
+        { Export-SpoListPdf -Library Protokoll -Field Budget -ItemLink Title -Path (Join-Path $script:ReadFolder 'd.pdf') -SkipVerification } |
+            Should -Throw -ExpectedMessage "*'Title'*Budget*"
+
+        Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 0 -Exactly
+    }
+}
+
 Describe 'What a real browser makes of it' {
 
     BeforeAll {
