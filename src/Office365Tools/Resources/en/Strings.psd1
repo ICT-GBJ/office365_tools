@@ -673,6 +673,16 @@
     'Helper.DocSetTemplate.NotResolved'                        = 'No Document Set template resolved for content type ''{0}''. Tried: {1}.'
 
     # -- Word templates ----------------------------------------------------
+    'Word.Draft.Mapping'                                       = 'The mapping no longer fits: {0}'
+    'Word.Export.Action'                                       = 'Fill the template with {0} row(s) and make a PDF'
+    'Word.Export.Wrote'                                        = 'Wrote ''{0}'': {1} row(s), {2} page(s), {3} verification error(s).'
+    'Word.Pdf.Missing'                                         = 'Word could not be started, and filling a template needs it: {0}'
+    'Word.Pdf.NotWritten'                                      = 'Word wrote no PDF to ''{0}''.'
+    'Word.Question.Line'                                       = '{0}, line {1}'
+    'Word.Question.Parent'                                     = 'Title of item {0}, which has only sub-items in the list'
+    'Word.Question.Part'                                       = '{0}, line {1}, part {2}'
+    'Word.Warning.NoNumber'                                    = '{0} row(s) have no number in ''{1}''; they come after the numbered ones.'
+    'Word.Warning.Numbering'                                   = 'The list numbers an item {0}, which the document numbers {1}.'
     'Word.Mapping.ColumnGone'                                  = 'The view has no column ''{0}'', which ''{1}'' uses.'
     'Word.Mapping.FieldGone'                                   = 'The template has no field ''{0}''.'
     'Word.Mapping.FieldNew'                                    = 'The mapping says nothing about the field ''{0}''; it keeps the template''s text.'

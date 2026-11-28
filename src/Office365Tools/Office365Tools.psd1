@@ -101,6 +101,8 @@
         'Test-SpoTemplateMapping'
         'Read-SpoTemplateMapping'
         'Export-SpoTemplateMapping'
+        'Get-SpoTemplateDraft'
+        'Export-SpoTemplateDocument'
         'Test-SpoPdfContent'
     )
 

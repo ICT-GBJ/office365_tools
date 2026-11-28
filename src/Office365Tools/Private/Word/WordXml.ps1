@@ -247,10 +247,14 @@ function Edit-SpoWordLine {
     $segments.Add([System.Collections.Generic.List[object]]::new())
     $segments[0].Add([System.Collections.Generic.List[object]]::new())
 
+    # The tab each segment after the first begins at.
+    $tabs = [System.Collections.Generic.List[object]]::new()
+
     foreach ($run in (Get-SpoWordRun -Node $Paragraph)) {
         foreach ($child in @($run.ChildNodes)) {
             switch ($child.LocalName) {
                 'tab' {
+                    $tabs.Add($child)
                     $segments.Add([System.Collections.Generic.List[object]]::new())
                     $segments[$segments.Count - 1].Add([System.Collections.Generic.List[object]]::new())
                 }
@@ -295,6 +299,25 @@ function Edit-SpoWordLine {
             Add-SpoWordSpace -Element $texts[0]
             for ($extra = 1; $extra -lt $texts.Count; $extra++) { [void]$texts[$extra].ParentNode.RemoveChild($texts[$extra]) }
             $lastText = $texts[0]
+        }
+
+        # A segment the template left without text.
+        if (-not $lastText -and @($lines | ForEach-Object { $_ } | Where-Object { $_.LocalName -eq 't' }).Count -eq 0) {
+            $element = $Paragraph.OwnerDocument.CreateElement('w', 't', $script:SpoWordNamespace)
+            Add-SpoWordSpace -Element $element
+            $element.InnerText = $wanted[0]
+            if ($number -gt 0) {
+                [void]$tabs[$number - 1].ParentNode.InsertAfter($element, $tabs[$number - 1])
+            }
+            else {
+                $runs = @(Get-SpoWordRun -Node $Paragraph)
+                $run = if ($runs.Count -gt 0) { $runs[0] } else { Add-SpoWordElement -Parent $Paragraph -Name 'r' }
+                $properties = $run.SelectSingleNode('w:rPr', (Get-SpoWordNamespace -Document $Paragraph.OwnerDocument))
+                if ($properties) { [void]$run.InsertAfter($element, $properties) }
+                else { [void]$run.PrependChild($element) }
+            }
+            $lastText = $element
+            $lines = @(, @($element))
         }
 
         # More lines than the template has: after the last one written.

@@ -66,6 +66,10 @@
     all would otherwise produce a finding per cell.
 .PARAMETER NoExternalReader
     Use the built-in PDF reader even if pdftotext is installed.
+.PARAMETER AllowHyphenation
+    The document hyphenates words at the ends of lines, as a Word document can.
+    A value that is not found as it is then counts as found, wrapped, when it is
+    there with the hyphens disregarded.
 .OUTPUTS
     Office365Tools.Finding objects. None means every value was found.
 .EXAMPLE
@@ -123,7 +127,10 @@ function Test-SpoPdfContent {
         [int]$MaxFinding = 50,
 
         [Parameter()]
-        [switch]$NoExternalReader
+        [switch]$NoExternalReader,
+
+        [Parameter()]
+        [switch]$AllowHyphenation
     )
 
     begin {
@@ -282,6 +289,19 @@ function Test-SpoPdfContent {
             if ($read.PageCount -gt 1 -and $loose -and (Test-SpoSplitText -Needle $loose -Haystack $stripped -MaxPart $read.PageCount)) {
                 foreach ($item in $group.Group) { $split.Add($item) }
                 continue
+            }
+
+            # A word broken at the end of a line carries a hyphen it does not
+            # have in the list. Without any hyphen on either side it matches,
+            # on one page or continued on the next.
+            if ($AllowHyphenation -and $loose) {
+                $bare = $loose.Replace('-', '')
+                $page = $stripped.Replace('-', '')
+                if ($bare.Length -ge 4 -and ($page.Contains($bare) -or
+                        ($read.PageCount -gt 1 -and (Test-SpoSplitText -Needle $bare -Haystack $page -MaxPart $read.PageCount)))) {
+                    foreach ($item in $group.Group) { $wrapped.Add($item) }
+                    continue
+                }
             }
 
             foreach ($item in $group.Group) { $missing.Add($item) }

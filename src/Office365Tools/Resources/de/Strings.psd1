@@ -673,6 +673,16 @@
     'Helper.DocSetTemplate.NotResolved'                        = 'Für den Inhaltstyp ''{0}'' wurde keine Dokumentsatzvorlage gefunden. Versucht wurde: {1}.'
 
     # -- Word templates ----------------------------------------------------
+    'Word.Draft.Mapping'                                       = 'Die Zuordnung passt nicht mehr: {0}'
+    'Word.Export.Action'                                       = 'Die Vorlage mit {0} Zeile(n) ausfüllen und ein PDF erstellen'
+    'Word.Export.Wrote'                                        = '''{0}'' geschrieben: {1} Zeile(n), {2} Seite(n), {3} Prüffehler.'
+    'Word.Pdf.Missing'                                         = 'Word konnte nicht gestartet werden; zum Ausfüllen einer Vorlage braucht es Word: {0}'
+    'Word.Pdf.NotWritten'                                      = 'Word hat kein PDF nach ''{0}'' geschrieben.'
+    'Word.Question.Line'                                       = '{0}, Zeile {1}'
+    'Word.Question.Parent'                                     = 'Titel von Punkt {0}, der in der Liste nur Unterpunkte hat'
+    'Word.Question.Part'                                       = '{0}, Zeile {1}, Teil {2}'
+    'Word.Warning.NoNumber'                                    = '{0} Zeile(n) haben keine Nummer in ''{1}''; sie stehen nach den nummerierten.'
+    'Word.Warning.Numbering'                                   = 'Die Liste nummeriert einen Punkt {0}, das Dokument nummeriert ihn {1}.'
     'Word.Mapping.ColumnGone'                                  = 'Die Ansicht hat keine Spalte ''{0}'', die ''{1}'' verwendet.'
     'Word.Mapping.FieldGone'                                   = 'Die Vorlage hat kein Feld ''{0}''.'
     'Word.Mapping.FieldNew'                                    = 'Die Zuordnung sagt nichts zum Feld ''{0}''; es behält den Text der Vorlage.'
