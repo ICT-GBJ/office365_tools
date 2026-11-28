@@ -44,6 +44,23 @@ added over time; keep this file short and add each rule under the right heading.
   what the issue says, what was done instead, and why. Do not edit the issue's
   own text to hide a deviation.
 
+## Company details
+
+The repository is public and the tools are generic. Nothing that belongs to one
+organisation goes into a file, a test, a commit message, an issue or a pull
+request:
+
+- its templates and documents, and anything copied out of them: style,
+  bookmark and field names, headings, texts, people and addresses;
+- its settings and mapping files as filled in (XML, JSON or any other);
+- its tenant, site and list addresses, and the names of its lists, views and
+  columns.
+
+The code reads these when it runs, from the user's answers or from files on the
+user's PC, and builds none of them in. Examples and test data are made up. A
+template, list or screenshot the user shows is for trying things out: never copy
+it into the repository.
+
 ## Project facts
 
 The facts that the skills in `.claude/skills/` look up. The skills hold the
@@ -73,7 +90,8 @@ repository's own commands, names and quirks.
     not code.
 - **Never commit:** `.claude/launch.json`, `config/*.json` (only the
   `*.example.json` templates and `*.schema.json` are tracked), certificates
-  and keys.
+  and keys, Office documents and templates, and filled-in settings or mapping
+  files.
 - **Every user-visible text** goes into the `en` and the `de` `Strings.psd1`
   of its component (`src/Office365Tools`, `scripts`, `packaging` or
   `packaging/UploadCheck`, each under `Resources/`), UTF-8 with BOM.
@@ -81,7 +99,8 @@ repository's own commands, names and quirks.
   `docs/dev/testing.md`. Integration tests need a test tenant and are not part
   of `./build.ps1`.
 - **Constraints for a design:** a PowerShell 7 module with a launcher that
-  still starts on Windows PowerShell 5.1; no secrets, tenant names or customer
-  data in the repository or in issues.
+  still starts on Windows PowerShell 5.1; generic, so that it works with any
+  list and any template; no secrets, and no company details (see above), in the
+  repository or in issues.
 - **Issue review labels:** `TO BE REVIEWED` on a new issue; `ACCEPTED` once a
   person other than the author accepts it.
