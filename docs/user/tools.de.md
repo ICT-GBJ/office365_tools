@@ -38,6 +38,10 @@ SharePoint.
    dieser Liste, so benannt, wie sie die Ansichtsauswahl in SharePoint zeigt; Enter
    nimmt die Standardansicht. In `list-to-pdf.xml` kannst du stattdessen eine Ansicht
    benennen, dann wird nicht gefragt.
+   Die Zeilen kommen in der Reihenfolge der Ansicht. Willst du selbst sortieren,
+   nenne die Spalten in `<SortBy>`, die wichtigste zuerst, zum Beispiel
+   `Kapitel, Abschnitt`. Zahlen in einem Text werden als Zahlen
+   sortiert (2 vor 10), und Zeilen ohne Wert in einer Spalte stehen am Schluss.
 4. Tippe, warum du exportierst, oder drücke Enter, um das wegzulassen. Der Grund steht
    auf der ersten Seite.
 5. Das PDF liegt im Ordner `Reports` neben dem Starter, und der Ordner öffnet sich mit

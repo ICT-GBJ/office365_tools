@@ -576,6 +576,10 @@
 
     'Pdf.Layout.FontReduced'                                   = '{0} columns do not fit the page at {1} pt, so the text is set at {2} pt.'
 
+    'Pdf.Sort.Unknown'                                         = 'The list has no column ''{0}'' to sort by. Name a column by its heading or its internal name. The printed columns are: {1}'
+
+    'Pdf.Sort.Blank'                                           = '{0} row(s) have nothing in ''{1}''; they come last.'
+
     'Rule.Pdf.Missing'                                         = 'The PDF does not exist, so nothing about its contents can be checked.'
 
     'Rule.Pdf.NothingToCheck'                                  = 'No rows were supplied, so the PDF was not checked against anything.'

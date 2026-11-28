@@ -41,6 +41,14 @@
                  Default: ask -->
   <View>ask</View>
 
+  <!-- SortBy    the columns the rows are sorted by, the most important first,
+                 separated by commas, named as their headings show them, for
+                 example  Chapter no., Section
+                 Numbers inside a text sort as numbers (2 before 10). Rows with
+                 nothing in a column come last. Empty: the order of the view.
+                 Default: empty -->
+  <SortBy></SortBy>
+
   <!-- ==== The page ========================================================
        Orientation  Landscape or Portrait. Default: Landscape
        PaperSize    A4, A3, A5, Letter or Legal. Default: A4

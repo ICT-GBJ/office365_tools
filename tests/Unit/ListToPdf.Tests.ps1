@@ -795,6 +795,117 @@ Describe 'Reading a list, apart from printing it' {
     }
 }
 
+Describe 'Sorting by one or more columns' {
+
+    It 'compares the numbers inside text as numbers, and treats the apostrophes alike' {
+        InModuleScope Office365Tools {
+            $typed = "'22/49", ([char]0x2018 + '22/5'), ([char]0x2019 + '21/120'), "'22/10"
+            $rows = @($typed | ForEach-Object { [pscustomobject]@{ Ziffer = $_ } })
+
+            $sorted = @(Get-SpoSortedRow -Row $rows -By Ziffer | ForEach-Object { $_.Ziffer -replace '[^0-9/]', '' })
+
+            $sorted | Should -Be @('21/120', '22/5', '22/10', '22/49')
+        }
+    }
+
+    It 'sorts by the first column, then by the next' {
+        InModuleScope Office365Tools {
+            $rows = @(
+                [pscustomobject]@{ Nr = '10'; Ziffer = "'22/1" }
+                [pscustomobject]@{ Nr = '4.10'; Ziffer = "'22/9" }
+                [pscustomobject]@{ Nr = '4.2'; Ziffer = "'22/8" }
+                [pscustomobject]@{ Nr = '4'; Ziffer = "'22/12" }
+                [pscustomobject]@{ Nr = '4'; Ziffer = "'22/3" }
+                [pscustomobject]@{ Nr = '2'; Ziffer = "'22/2" }
+            )
+
+            $sorted = @(Get-SpoSortedRow -Row $rows -By Nr, Ziffer | ForEach-Object { "$($_.Nr) $($_.Ziffer)" })
+
+            $sorted | Should -Be @("2 '22/2", "4 '22/3", "4 '22/12", "4.2 '22/8", "4.10 '22/9", "10 '22/1")
+        }
+    }
+
+    It 'sorts numbers and dates as what they are' {
+        InModuleScope Office365Tools {
+            $rows = @(
+                [pscustomobject]@{ Zahl = 3.0; Tag = [datetime]'2026-02-01' }
+                [pscustomobject]@{ Zahl = -10.0; Tag = [datetime]'2025-12-31' }
+                [pscustomobject]@{ Zahl = -5.0; Tag = [datetime]'2026-11-05' }
+            )
+
+            @(Get-SpoSortedRow -Row $rows -By Zahl | ForEach-Object { $_.Zahl }) | Should -Be @(-10, -5, 3)
+            @(Get-SpoSortedRow -Row $rows -By Tag | ForEach-Object { $_.Tag.Month }) | Should -Be @(12, 2, 11)
+        }
+    }
+
+    It 'puts the rows with nothing in the column last, in either direction, and keeps their order' {
+        InModuleScope Office365Tools {
+            $rows = @(
+                [pscustomobject]@{ Id = 'a'; Nr = '' }
+                [pscustomobject]@{ Id = 'b'; Nr = '2' }
+                [pscustomobject]@{ Id = 'c'; Nr = $null }
+                [pscustomobject]@{ Id = 'd'; Nr = '1' }
+            )
+
+            @(Get-SpoSortedRow -Row $rows -By Nr | ForEach-Object { $_.Id }) -join '' | Should -Be 'dbac'
+            @(Get-SpoSortedRow -Row $rows -By Nr -Descending | ForEach-Object { $_.Id }) -join '' | Should -Be 'bdac'
+        }
+    }
+
+    Context 'in an export of a list' {
+
+        BeforeAll {
+            $script:SortFolder = Join-Path ([System.IO.Path]::GetTempPath()) "o365-listsort-$([guid]::NewGuid().ToString('N'))"
+            New-Item -Path $script:SortFolder -ItemType Directory -Force | Out-Null
+        }
+
+        AfterAll {
+            Remove-Item -LiteralPath $script:SortFolder -Recurse -Force -ErrorAction SilentlyContinue
+        }
+
+        BeforeEach {
+            Mock -ModuleName Office365Tools Assert-SpoConnection { $true }
+            Mock -ModuleName Office365Tools Resolve-SpoList { [pscustomobject]@{ Title = 'Protokoll'; Id = [guid]::NewGuid() } }
+            Mock -ModuleName Office365Tools Get-PnPField {
+                # The title column renamed, which SharePoint's computed copies of it follow.
+                [pscustomobject]@{ InternalName = 'LinkTitle'; Title = 'Subject'; Hidden = $false; TypeAsString = 'Computed'; SchemaXml = '<Field/>' }
+                [pscustomobject]@{ InternalName = 'Title'; Title = 'Subject'; Hidden = $false; TypeAsString = 'Text'; SchemaXml = '<Field/>' }
+                [pscustomobject]@{ InternalName = 'Nr0'; Title = 'Chapter no.'; Hidden = $false; TypeAsString = 'Text'; SchemaXml = '<Field/>' }
+            }
+            Mock -ModuleName Office365Tools Get-PnPWeb { [pscustomobject]@{ CurrentUser = [pscustomobject]@{ Title = 'Pat Example' } } }
+            Mock -ModuleName Office365Tools Export-SpoListItem {
+                [pscustomobject]@{ ID = 1; Title = 'Zehn'; Nr0 = '10' }
+                [pscustomobject]@{ ID = 2; Title = 'Zwei'; Nr0 = '2' }
+            }
+            Mock -ModuleName Office365Tools Invoke-SpoBrowserPrint { [pscustomobject]@{ Browser = 'test' } }
+        }
+
+        It 'takes the heading of a column that is not printed, reads it, and sorts by it' {
+            $result = Export-SpoListPdf -Library Protokoll -Field Title -SortBy 'Chapter no.' -Path (Join-Path $script:SortFolder 'a.pdf') -SkipVerification -KeepHtml
+            $html = Get-Content -LiteralPath $result.HtmlPath -Raw -Encoding utf8
+
+            $result.Column | Should -Be @('Title')
+            $html.IndexOf('Zwei') | Should -BeLessThan $html.IndexOf('Zehn')
+            Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 1 -Exactly -ParameterFilter { $Field -contains 'Nr0' }
+        }
+
+        It 'finds the column that holds the value behind a heading shared with its computed copy' {
+            InModuleScope Office365Tools {
+                Resolve-SpoColumnName -Name 'subject' -Header @{ LinkTitle = 'Subject'; Title = 'Subject' } | Should -Be 'Title'
+                Resolve-SpoColumnName -Name 'Body t*' -Header @{ Inhalt = 'Body text'; Titel = 'Titel' } | Should -Be 'Inhalt'
+                Resolve-SpoColumnName -Name 'B*' -Header @{ A = 'Body text'; B2 = 'Budget' } | Should -BeNullOrEmpty
+            }
+        }
+
+        It 'stops before reading any item when there is no such column' {
+            { Export-SpoListPdf -Library Protokoll -SortBy 'Nummer' -Path (Join-Path $script:SortFolder 'b.pdf') -SkipVerification } |
+                Should -Throw -ExpectedMessage "*'Nummer'*Subject*"
+
+            Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 0 -Exactly
+        }
+    }
+}
+
 Describe 'What a real browser makes of it' {
 
     BeforeAll {

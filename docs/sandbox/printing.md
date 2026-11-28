@@ -210,6 +210,12 @@ A view is named by its title or its GUID: `-View 'Offene Pendenzen'`.
 `Get-SpoListView -Library Dienste` lists the choices, the default view first.
 Colours from SharePoint's formatting are not carried over.
 
+`-SortBy` takes one or more columns, by heading or internal name, the most
+important first. Numbers inside text sort as numbers (2 before 10, 4.2 before
+4.10), the different apostrophes count as one, and rows with nothing in a column
+come last. A column that is not printed can be sorted by too. A SharePoint
+number column cannot tell 4.1 from 4.10: it stores one number for both.
+
 ## Layout
 
 Three levels, in the order to reach for them.

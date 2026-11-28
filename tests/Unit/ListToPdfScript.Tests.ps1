@@ -155,7 +155,7 @@ Describe 'The launch stub of the list-to-PDF tool' {
         $template.DocumentElement.Name | Should -Be 'ListToPdf'
         $names = @($template.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.Name })
 
-        foreach ($setting in 'SiteUrl', 'ClientId', 'List', 'View', 'Orientation', 'PaperSize', 'Reason', 'OutputFolder', 'Language') {
+        foreach ($setting in 'SiteUrl', 'ClientId', 'List', 'View', 'SortBy', 'Orientation', 'PaperSize', 'Reason', 'OutputFolder', 'Language') {
             $names | Should -Contain $setting
         }
     }
@@ -309,6 +309,12 @@ exit 0
         $result.Arguments | Should -Not -Contain '-NoReason'
     }
 
+    It 'passes the columns to sort by as one argument' {
+        $result = Invoke-HandOver -Body '<SortBy>Chapter no., Section</SortBy>'
+
+        Get-HandedOver $result '-SortBy' | Should -Be 'Chapter no., Section'
+    }
+
     It 'leaves out a list and a view the settings leave to be asked, and says there is no reason when it is none' {
         $result = Invoke-HandOver -Body '<List>ask</List><View></View><Reason>none</Reason>'
 
@@ -418,6 +424,16 @@ Describe 'The script that prints' {
         Should -Invoke Get-SpoListView -Times 1 -Exactly -ParameterFilter { $View -eq 'Offene Pendenzen' }
         Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { $Reason -eq 'Board meeting' }
         Should -Invoke Read-Host -Times 0 -Exactly
+    }
+
+    It 'splits the columns to sort by at the commas, and passes none when none are named' {
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; SortBy = ' Chapter no. , Section ' } | Should -Be 0
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true } | Should -Be 0
+
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter {
+            ($SortBy -join '|') -eq 'Chapter no.|Section'
+        }
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { -not $SortBy }
     }
 
     It 'asks for the reason, and leaves it out when Enter is pressed' {

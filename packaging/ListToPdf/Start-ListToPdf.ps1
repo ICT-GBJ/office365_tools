@@ -196,7 +196,7 @@ if ($missing.Count -gt 0) {
 
 # -- Read the settings -------------------------------------------------------
 $known = @(
-    'SiteUrl', 'ClientId', 'List', 'View', 'Orientation', 'PaperSize',
+    'SiteUrl', 'ClientId', 'List', 'View', 'SortBy', 'Orientation', 'PaperSize',
     'Reason', 'OutputFolder', 'Language')
 
 # A SharePoint address can hold a bare & -- which is not legal XML, so a file
@@ -427,6 +427,9 @@ if ($list) { $arguments += @('-List', $list) }
 
 $view = Get-Setting -Name 'View'
 if ($view) { $arguments += @('-View', $view) }
+
+$sortBy = Get-Setting -Name 'SortBy'
+if ($sortBy) { $arguments += @('-SortBy', $sortBy) }
 
 # "none" leaves the reason out; nothing, or "ask", has the printer ask.
 if ($settings.ContainsKey('Reason') -and $settings['Reason'].ToLower() -eq 'none') {

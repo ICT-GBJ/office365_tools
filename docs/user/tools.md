@@ -35,6 +35,10 @@ print. It only reads; it never changes anything in SharePoint.
    numbered lists. The views are the stored selections of that list, named as the
    view picker in SharePoint names them; Enter takes the default view. In
    `list-to-pdf.xml` you can name a view instead, and it is not asked.
+   The rows come in the view's order. To sort them yourself, name the columns in
+   `<SortBy>`, the most important first, for example
+   `Chapter no., Section`. Numbers inside a text sort as numbers (2
+   before 10), and rows with nothing in a column come last.
 4. Type why you are exporting it, or press Enter to leave that out. The reason goes
    on the first page.
 5. The PDF is in the `Reports` folder next to the launcher, and the folder opens

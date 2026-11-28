@@ -576,6 +576,10 @@
 
     'Pdf.Layout.FontReduced'                                   = '{0} Spalten passen bei {1} pt nicht auf die Seite, darum ist der Text mit {2} pt gesetzt.'
 
+    'Pdf.Sort.Unknown'                                         = 'Die Liste hat keine Spalte ''{0}'' zum Sortieren. Nenne eine Spalte mit ihrer Überschrift oder ihrem internen Namen. Die gedruckten Spalten sind: {1}'
+
+    'Pdf.Sort.Blank'                                           = '{0} Zeile(n) haben in ''{1}'' nichts; sie stehen am Schluss.'
+
     'Rule.Pdf.Missing'                                         = 'Das PDF gibt es nicht, darum lässt sich über seinen Inhalt nichts prüfen.'
 
     'Rule.Pdf.NothingToCheck'                                  = 'Es wurden keine Zeilen angegeben, darum wurde das PDF gegen nichts geprüft.'

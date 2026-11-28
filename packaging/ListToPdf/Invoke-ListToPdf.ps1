@@ -25,6 +25,9 @@
     Title or URL name of the list. Omitted: asked, from the lists of the site.
 .PARAMETER View
     Title or GUID of a stored view. Omitted: asked, from the views of the list.
+.PARAMETER SortBy
+    Columns to sort by, by heading or internal name, separated by commas.
+    Omitted: the view's order.
 .PARAMETER OutputFolder
     Folder the PDF is written to. Created when it is not there.
 .PARAMETER Orientation
@@ -56,6 +59,9 @@ param(
 
     [Parameter()]
     [string]$View,
+
+    [Parameter()]
+    [string]$SortBy,
 
     [Parameter(Mandatory)]
     [string]$OutputFolder,
@@ -304,6 +310,9 @@ try {
     }
     if ($chosenView) { $arguments['View'] = $chosenView.Id.ToString() }
     if ($why) { $arguments['Reason'] = $why }
+    # One string with commas, because that is what survives pwsh -File.
+    $sortColumns = @("$SortBy" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($sortColumns.Count -gt 0) { $arguments['SortBy'] = $sortColumns }
 
     $step = Get-LauncherString 'ListPdf.Run.Step.Print' $List
     $export = Export-SpoListPdf @arguments

@@ -53,7 +53,10 @@
     columns. Omitted, the view's columns or the list's visible columns are
     used.
 .PARAMETER SortBy
-    Column to sort rows by before printing.
+    Columns to sort the rows by before printing, the most important first, by
+    heading or internal name. A column that is not printed can be named too.
+    Numbers inside text sort as numbers (2 before 10, 4.2 before 4.10), and
+    rows with nothing in a column come last. Omitted: the view's order.
 .PARAMETER Descending
     Reverse the sort.
 .PARAMETER Title
@@ -189,7 +192,7 @@ function Export-SpoListPdf {
         [string[]]$Field,
 
         [Parameter()]
-        [string]$SortBy,
+        [string[]]$SortBy,
 
         [Parameter()]
         [switch]$Descending,
@@ -349,7 +352,18 @@ function Export-SpoListPdf {
                 }
             }
 
-            $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize)
+            # Found before the items are read, so a mistyped name costs nothing.
+            $sortColumns = @(foreach ($name in @($SortBy | Where-Object { $_ })) {
+                    $found = Resolve-SpoColumnName -Name $name -Header $header -Prefer $columns
+                    if (-not $found) {
+                        throw [System.InvalidOperationException]::new(
+                            (Get-O365String 'Pdf.Sort.Unknown' $name (@($columns | ForEach-Object { $header[$_] }) -join ', '))
+                        )
+                    }
+                    $found
+                })
+
+            $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize -Also $sortColumns)
         }
         else {
             $rows = @($collected)
@@ -368,17 +382,19 @@ function Export-SpoListPdf {
             else {
                 @('Value')
             }
+
+            $sortColumns = @($SortBy | Where-Object { $_ })
         }
 
-        if ($SortBy) {
-            # A person or a lookup is an object, which sorts by its type name;
-            # it sorts by what the cell shows instead.
-            $rows = @($rows | Sort-Object -Descending:$Descending -Property @{
-                    Expression = {
-                        $sortValue = if ($null -ne $_.PSObject.Properties[$SortBy]) { $_.PSObject.Properties[$SortBy].Value } else { $null }
-                        if ($sortValue -is [string] -or $sortValue -is [datetime] -or $sortValue -is [ValueType]) { $sortValue } else { ConvertTo-SpoCellText -Value $sortValue }
-                    }
-                })
+        if ($sortColumns.Count -gt 0) {
+            $rows = @(Get-SpoSortedRow -Row $rows -By $sortColumns -Descending:$Descending)
+
+            $first = $sortColumns[0]
+            $blank = @($rows | Where-Object { $null -eq (ConvertTo-SpoSortKey -Value $_.PSObject.Properties[$first]?.Value) }).Count
+            if ($blank -gt 0) {
+                $heading = if ($header.ContainsKey($first)) { $header[$first] } else { $first }
+                Write-O365Log (Get-O365String 'Pdf.Sort.Blank' $blank $heading) 'Info'
+            }
         }
 
         if ($GroupBy -and $GroupBy -notin $columns) {

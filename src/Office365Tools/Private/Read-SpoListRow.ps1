@@ -14,6 +14,9 @@
     What to read, as returned by Resolve-SpoListSelection.
 .PARAMETER PageSize
     Items fetched per request when no view filters the list.
+.PARAMETER Also
+    Internal names of columns to read beside the selected ones, such as one the
+    rows are sorted by and that is not shown.
 .OUTPUTS
     One object per item, with ID and a property per column.
 .EXAMPLE
@@ -28,10 +31,14 @@ function Read-SpoListRow {
 
         [Parameter()]
         [ValidateRange(1, 5000)]
-        [int]$PageSize = 500
+        [int]$PageSize = 500,
+
+        [Parameter()]
+        [string[]]$Also = @()
     )
 
-    $itemArguments = @{ Library = $Selection.List.Title; Field = $Selection.Column; Structured = $true }
+    $fields = @(@($Selection.Column) + @($Also) | Where-Object { $_ } | Select-Object -Unique)
+    $itemArguments = @{ Library = $Selection.List.Title; Field = $fields; Structured = $true }
     if ($Selection.ViewQuery) {
         $itemArguments['Query'] = "<View><Query>$($Selection.ViewQuery)</Query></View>"
     }
