@@ -852,6 +852,29 @@ Describe 'Sorting by one or more columns' {
         }
     }
 
+    It 'puts a sub-item with its item, whatever is typed before the number' {
+        InModuleScope Office365Tools {
+            '4', '4.1', "'4.2", '4,3', ([char]0x2018 + '4') | ForEach-Object { Get-SpoNumberGroup -Value $_ } |
+                Should -Be @('4', '4', '4', '4', '4')
+            Get-SpoNumberGroup -Value '10.1' | Should -Be '10'
+            Get-SpoNumberGroup -Value 4.2 | Should -Be '4'
+            Get-SpoNumberGroup -Value 'Diverses' | Should -Be 'Diverses'
+            Get-SpoNumberGroup -Value $null | Should -Be ''
+        }
+    }
+
+    It 'prints one group per item, in the order of the numbers, with the empty ones last' {
+        InModuleScope Office365Tools {
+            $rows = @('10', '', '4.1', '2', '4', '4.2' | ForEach-Object { [pscustomobject]@{ Nr = $_; Text = "Punkt $_" } })
+
+            $html = (ConvertTo-SpoPrintHtml -Row $rows -Column Text -Header @{ Nr = 'Chapter no.' } -GroupByNumber Nr).Html
+            $headings = [regex]::Matches($html, '<h2>(.*?) <span class="count">\((\d+)\)</span></h2>') |
+                ForEach-Object { "$($_.Groups[1].Value) x$($_.Groups[2].Value)" }
+
+            $headings | Should -Be @('Chapter no.: 2 x1', 'Chapter no.: 4 x3', 'Chapter no.: 10 x1', 'Chapter no.: (empty) x1')
+        }
+    }
+
     Context 'in an export of a list' {
 
         BeforeAll {
@@ -895,6 +918,20 @@ Describe 'Sorting by one or more columns' {
                 Resolve-SpoColumnName -Name 'Body t*' -Header @{ Inhalt = 'Body text'; Titel = 'Titel' } | Should -Be 'Inhalt'
                 Resolve-SpoColumnName -Name 'B*' -Header @{ A = 'Body text'; B2 = 'Budget' } | Should -BeNullOrEmpty
             }
+        }
+
+        It 'groups by a number column named by its heading, and sorts by it when nothing else is named' {
+            $result = Export-SpoListPdf -Library Protokoll -Field Title -GroupByNumber 'Chapter no.' -Path (Join-Path $script:SortFolder 'c.pdf') -SkipVerification -KeepHtml
+            $html = Get-Content -LiteralPath $result.HtmlPath -Raw -Encoding utf8
+
+            $html | Should -Match '<h2>Chapter no.: 2 '
+            $html.IndexOf('Chapter no.: 2 ') | Should -BeLessThan $html.IndexOf('Chapter no.: 10 ')
+            Should -Invoke -ModuleName Office365Tools Export-SpoListItem -Times 1 -Exactly -ParameterFilter { $Field -contains 'Nr0' }
+        }
+
+        It 'refuses -GroupBy together with -GroupByNumber' {
+            { Export-SpoListPdf -Library Protokoll -GroupBy Title -GroupByNumber Nr0 -Path (Join-Path $script:SortFolder 'd.pdf') } |
+                Should -Throw -ExpectedMessage '*-GroupBy*-GroupByNumber*'
         }
 
         It 'stops before reading any item when there is no such column' {

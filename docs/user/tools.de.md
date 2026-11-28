@@ -42,6 +42,8 @@ SharePoint.
    nenne die Spalten in `<SortBy>`, die wichtigste zuerst, zum Beispiel
    `Kapitel, Abschnitt`. Zahlen in einem Text werden als Zahlen
    sortiert (2 vor 10), und Zeilen ohne Wert in einer Spalte stehen am Schluss.
+   Damit Unterpunkte zusammenbleiben, nenne die Nummernspalte in
+   `<GroupByNumber>`: 4, 4.1 und 4.2 stehen dann unter einer Überschrift für 4.
 4. Tippe, warum du exportierst, oder drücke Enter, um das wegzulassen. Der Grund steht
    auf der ersten Seite.
 5. Das PDF liegt im Ordner `Reports` neben dem Starter, und der Ordner öffnet sich mit

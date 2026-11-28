@@ -28,6 +28,9 @@
 .PARAMETER SortBy
     Columns to sort by, by heading or internal name, separated by commas.
     Omitted: the view's order.
+.PARAMETER GroupByNumber
+    Column holding numbers such as 4 and 4.1; each item is printed with its
+    sub-items under one heading. Omitted: no groups.
 .PARAMETER OutputFolder
     Folder the PDF is written to. Created when it is not there.
 .PARAMETER Orientation
@@ -62,6 +65,9 @@ param(
 
     [Parameter()]
     [string]$SortBy,
+
+    [Parameter()]
+    [string]$GroupByNumber,
 
     [Parameter(Mandatory)]
     [string]$OutputFolder,
@@ -313,6 +319,7 @@ try {
     # One string with commas, because that is what survives pwsh -File.
     $sortColumns = @("$SortBy" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     if ($sortColumns.Count -gt 0) { $arguments['SortBy'] = $sortColumns }
+    if ($GroupByNumber) { $arguments['GroupByNumber'] = $GroupByNumber }
 
     $step = Get-LauncherString 'ListPdf.Run.Step.Print' $List
     $export = Export-SpoListPdf @arguments

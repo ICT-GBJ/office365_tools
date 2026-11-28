@@ -55,6 +55,10 @@
 .PARAMETER GroupBy
     Column to group rows under: one sub-table with its own repeating header per
     group.
+.PARAMETER GroupByNumber
+    Column holding numbered items such as 4, 4.1 and 4.2: one sub-table per
+    item, holding the item and its sub-items, the groups in the order of their
+    numbers. The column need not be printed.
 .PARAMETER ColumnWidth
     Column name to CSS width ('18%', '30mm'). A hint -- the table still grows a
     column rather than clipping it.
@@ -140,6 +144,9 @@ function ConvertTo-SpoPrintHtml {
 
         [Parameter()]
         [string]$GroupBy,
+
+        [Parameter()]
+        [string]$GroupByNumber,
 
         [Parameter()]
         [hashtable]$ColumnWidth = @{},
@@ -397,7 +404,19 @@ $Css
     else {
         # Group membership by row index, so the numbering stays continuous
         # across groups and the last number can be checked against the count.
-        $groups = if ($GroupBy) {
+        $groups = if ($GroupByNumber) {
+            # From the row rather than the printed cells, so the numbers can be
+            # grouped by without being a column of the table.
+            $keyed = for ($index = 0; $index -lt $rows.Count; $index++) {
+                [pscustomobject]@{
+                    Index = $index
+                    Key   = Get-SpoNumberGroup -Value $rows[$index].PSObject.Properties[$GroupByNumber]?.Value
+                }
+            }
+            @($keyed | Group-Object Key | Sort-Object @{ Expression = { [int]($_.Name -eq '') } },
+                @{ Expression = { ConvertTo-SpoSortKey -Value $_.Name } })
+        }
+        elseif ($GroupBy) {
             $keyed = for ($index = 0; $index -lt $rows.Count; $index++) {
                 [pscustomobject]@{
                     Index = $index
@@ -419,10 +438,14 @@ $Css
             -PaperSize $PaperSize -Orientation $Orientation -Margin $Margin -FontSize $FontSize -RowNumber:$RowNumber
 
         foreach ($group in $groups) {
-            if ($GroupBy) {
+            $groupColumn = if ($GroupByNumber) { $GroupByNumber } else { $GroupBy }
+            if ($groupColumn) {
                 $label = if ($group.Name) { $group.Name } else { '(empty)' }
+                # A number group is read by its heading; -GroupBy keeps the name
+                # it was given.
+                $caption = if ($GroupByNumber -and $Header.ContainsKey($GroupByNumber)) { $Header[$GroupByNumber] } else { $groupColumn }
                 [void]$builder.AppendLine(
-                    "<h2>$(& $encode $GroupBy): $(& $encode $label) " +
+                    "<h2>$(& $encode $caption): $(& $encode $label) " +
                     "<span class=""count"">($($group.Group.Count))</span></h2>"
                 )
             }

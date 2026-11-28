@@ -580,6 +580,10 @@
 
     'Pdf.Sort.Blank'                                           = '{0} Zeile(n) haben in ''{1}'' nichts; sie stehen am Schluss.'
 
+    'Pdf.Group.Unknown'                                        = 'Die Liste hat keine Spalte ''{0}'' zum Gruppieren. Nenne eine Spalte mit ihrer Überschrift oder ihrem internen Namen. Die gedruckten Spalten sind: {1}'
+
+    'Pdf.Group.Both'                                           = 'Verwende -GroupBy oder -GroupByNumber, nicht beides.'
+
     'Rule.Pdf.Missing'                                         = 'Das PDF gibt es nicht, darum lässt sich über seinen Inhalt nichts prüfen.'
 
     'Rule.Pdf.NothingToCheck'                                  = 'Es wurden keine Zeilen angegeben, darum wurde das PDF gegen nichts geprüft.'

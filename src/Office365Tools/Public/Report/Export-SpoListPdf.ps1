@@ -72,6 +72,11 @@
 .PARAMETER GroupBy
     Print one sub-table per distinct value of this column, each with its own
     repeating header.
+.PARAMETER GroupByNumber
+    Group numbered sub-items under their item: with a column holding 4, 4.1 and
+    4.2, one sub-table holds all three. Named by heading or internal name; it
+    need not be printed. Without -SortBy the rows are sorted by this column.
+    Not together with -GroupBy.
 .PARAMETER Orientation
     Landscape (the default, and what a list with more than four columns needs)
     or Portrait.
@@ -213,6 +218,9 @@ function Export-SpoListPdf {
         [string]$GroupBy,
 
         [Parameter()]
+        [string]$GroupByNumber,
+
+        [Parameter()]
         [ValidateSet('Portrait', 'Landscape')]
         [string]$Orientation = 'Landscape',
 
@@ -293,6 +301,10 @@ function Export-SpoListPdf {
     end {
         $started = Get-Date
 
+        if ($GroupBy -and $GroupByNumber) {
+            throw [System.ArgumentException]::new((Get-O365String 'Pdf.Group.Both'))
+        }
+
         # -------------------------------------------------------------------
         # Rows, columns, and the headings to print above them.
         # -------------------------------------------------------------------
@@ -353,17 +365,25 @@ function Export-SpoListPdf {
             }
 
             # Found before the items are read, so a mistyped name costs nothing.
+            $headings = @($columns | ForEach-Object { $header[$_] }) -join ', '
             $sortColumns = @(foreach ($name in @($SortBy | Where-Object { $_ })) {
                     $found = Resolve-SpoColumnName -Name $name -Header $header -Prefer $columns
                     if (-not $found) {
-                        throw [System.InvalidOperationException]::new(
-                            (Get-O365String 'Pdf.Sort.Unknown' $name (@($columns | ForEach-Object { $header[$_] }) -join ', '))
-                        )
+                        throw [System.InvalidOperationException]::new((Get-O365String 'Pdf.Sort.Unknown' $name $headings))
                     }
                     $found
                 })
+            $numberColumn = ''
+            if ($GroupByNumber) {
+                $numberColumn = Resolve-SpoColumnName -Name $GroupByNumber -Header $header -Prefer $columns
+                if (-not $numberColumn) {
+                    throw [System.InvalidOperationException]::new((Get-O365String 'Pdf.Group.Unknown' $GroupByNumber $headings))
+                }
+            }
+            # Groups read best in the order of their numbers.
+            if ($numberColumn -and $sortColumns.Count -eq 0) { $sortColumns = @($numberColumn) }
 
-            $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize -Also $sortColumns)
+            $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize -Also @(@($sortColumns) + $numberColumn))
         }
         else {
             $rows = @($collected)
@@ -383,7 +403,9 @@ function Export-SpoListPdf {
                 @('Value')
             }
 
+            $numberColumn = "$GroupByNumber"
             $sortColumns = @($SortBy | Where-Object { $_ })
+            if ($numberColumn -and $sortColumns.Count -eq 0) { $sortColumns = @($numberColumn) }
         }
 
         if ($sortColumns.Count -gt 0) {
@@ -429,7 +451,7 @@ function Export-SpoListPdf {
 
         $render = ConvertTo-SpoPrintHtml -Row $rows -Column $columns -Header $header `
             -Title $documentTitle -Subtitle $Subtitle -Orientation $Orientation -PaperSize $PaperSize `
-            -Margin $Margin @fontArgument -GroupBy $GroupBy -ColumnWidth $ColumnWidth `
+            -Margin $Margin @fontArgument -GroupBy $GroupBy -GroupByNumber $numberColumn -ColumnWidth $ColumnWidth `
             -Css $Css -CellFormatter $CellFormatter -DateFormat $DateFormat -RowNumber:$RowNumber `
             -LinkColumn $LinkColumn -LinkFormatter $LinkFormatter -NoAutoLink:$NoAutoLink `
             -RichText $richColumns -ExportedBy $exportedBy -Reason $Reason -Source $source -ExportedAt $started

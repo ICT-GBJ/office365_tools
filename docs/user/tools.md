@@ -39,6 +39,8 @@ print. It only reads; it never changes anything in SharePoint.
    `<SortBy>`, the most important first, for example
    `Chapter no., Section`. Numbers inside a text sort as numbers (2
    before 10), and rows with nothing in a column come last.
+   To keep sub-items together, name the number column in `<GroupByNumber>`:
+   4, 4.1 and 4.2 are then printed under one heading for 4.
 4. Type why you are exporting it, or press Enter to leave that out. The reason goes
    on the first page.
 5. The PDF is in the `Reports` folder next to the launcher, and the folder opens

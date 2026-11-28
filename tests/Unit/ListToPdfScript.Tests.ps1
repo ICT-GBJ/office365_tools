@@ -155,7 +155,7 @@ Describe 'The launch stub of the list-to-PDF tool' {
         $template.DocumentElement.Name | Should -Be 'ListToPdf'
         $names = @($template.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.Name })
 
-        foreach ($setting in 'SiteUrl', 'ClientId', 'List', 'View', 'SortBy', 'Orientation', 'PaperSize', 'Reason', 'OutputFolder', 'Language') {
+        foreach ($setting in 'SiteUrl', 'ClientId', 'List', 'View', 'SortBy', 'GroupByNumber', 'Orientation', 'PaperSize', 'Reason', 'OutputFolder', 'Language') {
             $names | Should -Contain $setting
         }
     }
@@ -310,9 +310,10 @@ exit 0
     }
 
     It 'passes the columns to sort by as one argument' {
-        $result = Invoke-HandOver -Body '<SortBy>Chapter no., Section</SortBy>'
+        $result = Invoke-HandOver -Body '<SortBy>Chapter no., Section</SortBy><GroupByNumber>Chapter no.</GroupByNumber>'
 
         Get-HandedOver $result '-SortBy' | Should -Be 'Chapter no., Section'
+        Get-HandedOver $result '-GroupByNumber' | Should -Be 'Chapter no.'
     }
 
     It 'leaves out a list and a view the settings leave to be asked, and says there is no reason when it is none' {
@@ -434,6 +435,12 @@ Describe 'The script that prints' {
             ($SortBy -join '|') -eq 'Chapter no.|Section'
         }
         Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { -not $SortBy }
+    }
+
+    It 'passes on the number column to group by' {
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; GroupByNumber = 'Chapter no.' } | Should -Be 0
+
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter { $GroupByNumber -eq 'Chapter no.' }
     }
 
     It 'asks for the reason, and leaves it out when Enter is pressed' {

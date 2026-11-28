@@ -49,6 +49,14 @@
                  Default: empty -->
   <SortBy></SortBy>
 
+  <!-- GroupByNumber  a column holding numbers such as 4, 4.1 and 4.2, named as
+                      its heading shows it, for example  Chapter no.
+                      Each item is printed with its sub-items under one heading.
+                      Without SortBy the rows are also sorted by this column.
+                      Empty: no groups.
+                      Default: empty -->
+  <GroupByNumber></GroupByNumber>
+
   <!-- ==== The page ========================================================
        Orientation  Landscape or Portrait. Default: Landscape
        PaperSize    A4, A3, A5, Letter or Legal. Default: A4

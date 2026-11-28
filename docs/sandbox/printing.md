@@ -216,6 +216,10 @@ important first. Numbers inside text sort as numbers (2 before 10, 4.2 before
 come last. A column that is not printed can be sorted by too. A SharePoint
 number column cannot tell 4.1 from 4.10: it stores one number for both.
 
+`-GroupByNumber` keeps sub-items with their item: for a column holding 4, 4.1
+and 4.2, one sub-table headed 4 holds all three. The column need not be printed,
+and without `-SortBy` the rows are sorted by it.
+
 ## Layout
 
 Three levels, in the order to reach for them.
