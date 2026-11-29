@@ -41,7 +41,8 @@ How to use it
      - the view: the stored selections of that list, as the view picker in
        SharePoint names them. Enter takes the default view.
 
-   You are also asked why you are exporting it. That goes on the first page.
+   Then you choose: a table, or a Word template of your own (see below). For a
+   table you are also asked why you are exporting it. That goes on the first page.
    Enter leaves it out. Then you can change the width of any column: answer y,
    pick a column and type millimetres (40) or a part of the page (25%).
 
@@ -56,6 +57,21 @@ How to use it
 
 5. Then it asks what next: again, the other tool, the main menu, or close.
    You stay signed in until you choose close.
+
+
+A Word template of your own
+---------------------------
+The rows can fill your own Word template, and the PDF is made from that. It
+needs Word on your computer.
+
+  - The template marks what can be filled: content controls with a title
+    (Developer tab), and bookmarks around lines or table rows (Insert,
+    Bookmark).
+  - You paste the template's address. It is not saved.
+  - The first time, you say what goes into which place: a column, today's date,
+    an answer you type, or lines that repeat for each row or for entries you
+    type. This is saved on your computer and offered again.
+  - Then you answer what is asked each time. Enter keeps what is shown.
 
 
 Settings

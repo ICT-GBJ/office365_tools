@@ -198,7 +198,7 @@ if ($missing.Count -gt 0) {
 
 # -- Read the settings -------------------------------------------------------
 $known = @(
-    'SiteUrl', 'ClientId', 'List', 'View', 'SortBy', 'GroupByNumber', 'Orientation', 'PaperSize',
+    'SiteUrl', 'ClientId', 'List', 'View', 'Format', 'SortBy', 'GroupByNumber', 'Orientation', 'PaperSize',
     'Reason', 'OutputFolder', 'Language')
 
 # A SharePoint address can hold a bare & -- which is not legal XML, so a file
@@ -296,6 +296,18 @@ if ($match.Count -eq 0) {
 }
 $paperSize = $match[0]
 
+# -- What to make of the list -------------------------------------------------
+$format = Get-Setting -Name 'Format'
+if ($format) {
+    $match = @(@('Table', 'Word') | Where-Object { $_ -eq $format })
+    if ($match.Count -eq 0) {
+        Write-Problem -Title (Get-LauncherString 'ListPdf.Settings.Choice.Title' 'Format' 'ask, table, word') `
+            -Detail (Get-LauncherLines 'ListPdf.Settings.CurrentValue' $format)
+        exit $SETUP_PROBLEM
+    }
+    $format = $match[0]
+}
+
 # -- Where the PDF goes ------------------------------------------------------
 # A folder, or the address of a SharePoint folder. When neither the call nor
 # the settings name one, the printer asks, offering the default.
@@ -311,6 +323,18 @@ $outputFolder = $outputFolder.Trim().Trim('"').TrimEnd('\')
 
 # -- Which site --------------------------------------------------------------
 $siteUrl = (Get-Setting -Name 'SiteUrl').Trim('"')
+$list = Get-Setting -Name 'List'
+
+# With the site in the settings and no list named, the list's address can still
+# be pasted; Enter has it chosen from the lists of the site.
+if ($siteUrl -and -not $list -and -not $NoPrompt) {
+    Write-Host ''
+    Write-Host ('  ' + (Get-LauncherString 'ListPdf.List.Question')) -ForegroundColor Cyan
+    Write-Host ('  ' + (Get-LauncherString 'ListPdf.List.Help' $siteUrl)) -ForegroundColor Gray
+    $typed = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.List.Prompt')))".Trim().Trim('"')
+    if ($typed -match '^https://[^/\s]+') { $siteUrl = $typed }
+    elseif ($typed) { $list = $typed }
+}
 
 if (-not $siteUrl -and -not $NoPrompt) {
     Write-Host ''
@@ -427,11 +451,12 @@ $arguments = @(
 
 # Only what the settings name. An empty -List or -View would not be the same as
 # none: the printer asks for what it was not given.
-$list = Get-Setting -Name 'List'
 if ($list) { $arguments += @('-List', $list) }
 
 $view = Get-Setting -Name 'View'
 if ($view) { $arguments += @('-View', $view) }
+
+if ($format) { $arguments += @('-Format', $format) }
 
 $sortBy = Get-Setting -Name 'SortBy'
 if ($sortBy) { $arguments += @('-SortBy', $sortBy) }

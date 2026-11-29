@@ -47,7 +47,8 @@ So benutzt du es
        sie die Ansichtsauswahl in SharePoint zeigt. Enter nimmt die
        Standardansicht.
 
-   Ausserdem wirst du gefragt, warum du exportierst. Das steht auf der ersten
+   Dann wählst du: eine Tabelle oder eine eigene Word-Vorlage (siehe unten). Bei
+   einer Tabelle wirst du ausserdem gefragt, warum du exportierst. Das steht auf der ersten
    Seite. Enter lässt es weg. Dann kannst du die Breite einer Spalte ändern:
    Antworte mit j, wähle eine Spalte und tippe Millimeter (40) oder einen Anteil
    der Seite (25%).
@@ -64,6 +65,23 @@ So benutzt du es
 
 5. Dann fragt es, wie es weitergeht: nochmals, das andere Tool, das Hauptmenü
    oder schliessen. Du bleibst angemeldet, bis du schliessen wählst.
+
+
+Eine eigene Word-Vorlage
+------------------------
+Die Zeilen können deine eigene Word-Vorlage ausfüllen, daraus entsteht das PDF.
+Dafür braucht es Word auf deinem Computer.
+
+  - Die Vorlage markiert, was ausgefüllt werden kann: Inhaltssteuerelemente mit
+    Titel (Registerkarte Entwicklertools) und Textmarken um Zeilen oder
+    Tabellenzeilen (Einfügen, Textmarke).
+  - Du fügst die Adresse der Vorlage ein. Die Adresse wird nicht gespeichert.
+  - Beim ersten Mal sagst du, was an welche Stelle kommt: eine Spalte, das
+    heutige Datum, eine Antwort von dir, oder Zeilen, die sich für jede Zeile
+    der Liste oder für erfasste Einträge wiederholen. Das wird auf deinem
+    Computer gespeichert und wieder angeboten.
+  - Danach beantwortest du, was jedes Mal gefragt wird. Enter behält, was
+    angezeigt wird.
 
 
 Einstellungen

@@ -46,6 +46,15 @@
     Why the list is exported; printed on the first page. Omitted: asked.
 .PARAMETER NoReason
     Print no reason, and do not ask for one.
+.PARAMETER Format
+    Table: a table of the view's columns. Word: a Word template of your own,
+    filled with the view's rows. Omitted: asked.
+.PARAMETER TemplateUrl
+    Address of the Word template, or its path. Omitted: asked.
+.PARAMETER MappingPath
+    File saying what goes into which place of the template. Omitted: the one
+    kept for this template and list in the person's settings folder, which is
+    written the first time.
 .PARAMETER Language
     en, de or auto, for this run only.
 .PARAMETER NoPrompt
@@ -93,6 +102,16 @@ param(
 
     [Parameter()]
     [switch]$AskTarget,
+
+    [Parameter()]
+    [ValidateSet('Table', 'Word')]
+    [string]$Format,
+
+    [Parameter()]
+    [string]$TemplateUrl,
+
+    [Parameter()]
+    [string]$MappingPath,
 
     [Parameter()]
     [ValidateSet('en', 'de', 'auto')]
@@ -400,6 +419,7 @@ try {
         if ($parsed.SiteUrl.TrimEnd('/') -ne $SiteUrl.Trim().TrimEnd('/')) {
             Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Address.Site' $parsed.SiteUrl)) -ForegroundColor Gray
         }
+        $given = $SiteUrl.Trim().Trim('"')
         $SiteUrl = $parsed.SiteUrl
 
         if (-not $List) {
@@ -410,6 +430,17 @@ try {
             if ($named) {
                 $List = $named
                 Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Address.List' $List)) -ForegroundColor Gray
+
+                # The address of a view of that list names the view as well.
+                $viewId = [guid]::Empty
+                $query = ''
+                $address = $null
+                if ([uri]::TryCreate($given, [System.UriKind]::Absolute, [ref]$address)) { $query = $address.Query }
+                $named = "$([System.Web.HttpUtility]::ParseQueryString($query)['viewid'])".Trim('{', '}')
+                if (-not $View -and [guid]::TryParse($named, [ref]$viewId)) {
+                    $View = $viewId.ToString()
+                    Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Address.View')) -ForegroundColor Gray
+                }
             }
         }
     }
@@ -461,6 +492,23 @@ try {
         else {
             Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.View.None')) -ForegroundColor Gray
         }
+    }
+
+    # -- What to make of it ------------------------------------------------------
+    $chosenFormat = $Format
+    if (-not $chosenFormat) {
+        $formats = 'Table', 'Word'
+        $picked = Read-Choice -Question (Get-LauncherString 'ListPdf.Run.Format.Question') -Option @(
+            (Get-LauncherString 'ListPdf.Run.Format.Table'), (Get-LauncherString 'ListPdf.Run.Format.Word'))
+        $chosenFormat = $formats[$picked]
+    }
+
+    # The Word output asks its own questions and writes its own file.
+    if ($chosenFormat -eq 'Word') {
+        . (Join-Path $PSScriptRoot 'Export-Template.ps1')
+        $step = Get-LauncherString 'ListPdf.Run.Step.Word' $List
+        $code = Invoke-TemplateExport -List $List -View $chosenView -TemplateUrl $TemplateUrl -MappingPath $MappingPath -OutputFolder $OutputFolder
+        exit $code
     }
 
     # -- Why ---------------------------------------------------------------------

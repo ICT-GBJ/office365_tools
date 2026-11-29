@@ -155,7 +155,7 @@ Describe 'The launch stub of the list-to-PDF tool' {
         $template.DocumentElement.Name | Should -Be 'ListToPdf'
         $names = @($template.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.Name })
 
-        foreach ($setting in 'SiteUrl', 'ClientId', 'List', 'View', 'SortBy', 'GroupByNumber', 'Orientation', 'PaperSize', 'Reason', 'OutputFolder', 'Language') {
+        foreach ($setting in 'SiteUrl', 'ClientId', 'List', 'View', 'Format', 'SortBy', 'GroupByNumber', 'Orientation', 'PaperSize', 'Reason', 'OutputFolder', 'Language') {
             $names | Should -Contain $setting
         }
     }
@@ -256,7 +256,8 @@ exit 0
         function Invoke-HandOver {
             # -Unnamed: the settings name no folder, and the launcher offers one.
             # -Prompting: run without -NoPrompt.
-            param([string]$Body, [switch]$Unnamed, [switch]$Prompting)
+            # -Typed: what is typed at the stub's questions, a line each.
+            param([string]$Body, [switch]$Unnamed, [switch]$Prompting, [string[]]$Typed = @(''))
 
             $settings = Join-Path $script:Copy 'list-to-pdf.xml'
             $record = Join-Path $script:Copy 'arguments.txt'
@@ -276,7 +277,7 @@ exit 0
                 $extra = @()
                 if (-not $Prompting) { $extra += '-NoPrompt' }
                 if ($Unnamed) { $extra += @('-ReportFolder', (Join-Path $script:Copy 'offered')) }
-                $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $stub -SettingsPath $settings @extra 2>&1
+                $output = $Typed | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $stub -SettingsPath $settings @extra 2>&1
                 [pscustomobject]@{
                     Text      = ($output | Out-String)
                     Code      = $LASTEXITCODE
@@ -324,6 +325,24 @@ exit 0
         $unnamed.Arguments | Should -Contain '-AskTarget'
         Get-HandedOver $unnamed '-OutputFolder' | Should -Be (Join-Path $script:Copy 'offered')
         $silent.Arguments | Should -Not -Contain '-AskTarget'
+    }
+
+    It 'passes the format on, whatever case it is written in, and none when it is to be asked' {
+        Get-HandedOver (Invoke-HandOver -Body '<Format>WORD</Format>') '-Format' | Should -Be 'Word'
+        (Invoke-HandOver -Body '<Format>ask</Format>').Arguments | Should -Not -Contain '-Format'
+    }
+
+    It 'takes the address of a list typed at its question, or the name of one, and else the site' {
+        $address = 'https://contoso.sharepoint.com/sites/team/Lists/Duties/AllItems.aspx'
+        $pasted = Invoke-HandOver -Prompting -Typed $address
+        $named = Invoke-HandOver -Prompting -Typed 'Duties'
+        $enter = Invoke-HandOver -Prompting
+
+        Get-HandedOver $pasted '-SiteUrl' | Should -Be $address
+        $pasted.Arguments | Should -Not -Contain '-List'
+        Get-HandedOver $named '-List' | Should -Be 'Duties'
+        Get-HandedOver $named '-SiteUrl' | Should -Be 'https://contoso.sharepoint.com/sites/team'
+        $enter.Arguments | Should -Not -Contain '-List'
     }
 
     It 'passes the columns to sort by as one argument' {
@@ -378,8 +397,13 @@ Describe 'The script that prints' {
                 ClientId     = '00000000-0000-0000-0000-000000000000'
                 OutputFolder = $global:ListPdfOutput
                 Language     = 'en'
+                Format       = 'Table'
             }
-            foreach ($key in $Arguments.Keys) { $all[$key] = $Arguments[$key] }
+            # A value of $null leaves the argument out, to have it asked for.
+            foreach ($key in $Arguments.Keys) {
+                if ($null -eq $Arguments[$key]) { $all.Remove($key) }
+                else { $all[$key] = $Arguments[$key] }
+            }
 
             & $script:Tool @all
             $global:LASTEXITCODE
@@ -553,6 +577,22 @@ Describe 'The script that prints' {
         Should -Invoke Export-SpoListPdf -Times 1 -Exactly -ParameterFilter {
             $ColumnWidth.Count -eq 2 -and $ColumnWidth['Title'] -eq '40mm' -and $ColumnWidth['Budget'] -eq '25.5%'
         }
+    }
+
+    It 'asks what to make of the list, and prints the table on Enter' {
+        Invoke-Tool -Arguments @{ List = 'Protokoll'; View = 'Alle Elemente'; NoReason = $true; Format = $null } -Answer '' | Should -Be 0
+
+        ($global:ListPdfSaid -join "`n") | Should -BeLike '*A Word template of your own*'
+        Should -Invoke Export-SpoListPdf -Times 1 -Exactly
+    }
+
+    It 'takes the view an address of the list names' {
+        $id = [guid]::NewGuid()
+        $address = "https://contoso.sharepoint.com/sites/team/Lists/Duties/AllItems.aspx?viewid=%7B$id%7D"
+
+        Invoke-Tool -Arguments @{ SiteUrl = $address; NoReason = $true } -Answer '' | Should -Be 0
+
+        Should -Invoke Get-SpoListView -Times 1 -Exactly -ParameterFilter { $Library -eq 'Duties' -and $View -eq "$id" }
     }
 
     It 'asks for the reason, and leaves it out when Enter is pressed' {

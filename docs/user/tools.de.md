@@ -43,7 +43,10 @@ SharePoint.
    ein, dann fragt es nicht mehr. Deine Fassung der Datei liegt in
    `%LOCALAPPDATA%\gbj\office365_tools` (füge das in die Adresszeile des
    Explorers ein). Der erste Start legt sie dort an, verschiebt dabei die Datei
-   neben dem Starter dorthin, falls es eine gibt, und sagt es.
+   neben dem Starter dorthin, falls es eine gibt, und sagt es. Steht die Website
+   in der Datei und ist keine Liste genannt, wirst du trotzdem nach der Adresse
+   einer Liste oder einer ihrer Ansichten gefragt; mit Enter wählst du aus den
+   Listen der Website.
 3. Melde dich mit deinem Geschäftskonto an und wähle dann die **Liste** und die
    **Ansicht** aus nummerierten Listen. Die Ansichten sind die gespeicherten Auswahlen
    dieser Liste, so benannt, wie sie die Ansichtsauswahl in SharePoint zeigt; Enter
@@ -55,7 +58,9 @@ SharePoint.
    sortiert (2 vor 10), und Zeilen ohne Wert in einer Spalte stehen am Schluss.
    Damit Unterpunkte zusammenbleiben, nenne die Nummernspalte in
    `<GroupByNumber>`: 4, 4.1 und 4.2 stehen dann unter einer Überschrift für 4.
-4. Tippe, warum du exportierst, oder drücke Enter, um das wegzulassen. Der Grund steht
+4. Wähle, was daraus werden soll: eine **Tabelle**, wie hier beschrieben, oder
+   deine eigene **Word-Vorlage** (siehe unten). `<Format>` in `list-to-pdf.xml`
+   erspart die Frage. Für eine Tabelle tippst du, warum du exportierst, oder drücke Enter, um das wegzulassen. Der Grund steht
    auf der ersten Seite.
    Dann fragt es, ob die Breite von Spalten geändert werden soll. Mit `j` siehst du
    jede Spalte mit ihrer Breite, wählst eine mit ihrer Nummer und tippst die neue
@@ -103,6 +108,54 @@ verlassen. Eine Ansicht ohne Zeilen schreibt kein PDF.
 Braucht PowerShell 7 (der Starter sagt, wie du es bekommst) und für die Anmeldung die
 Anwendungs-ID deiner Organisation. Eine Liste, die jemand in SharePoint nicht lesen
 darf, kann nicht gedruckt werden.
+
+### Eine eigene Word-Vorlage
+
+Die Liste kann eine Word-Vorlage ausfüllen, etwa jene, mit der du Protokolle oder
+Briefe schreibst. Das Tool weiss nichts über deine Vorlage oder deine Liste: Du
+sagst einmal, was wohin kommt. Für das PDF braucht es Word auf deinem Computer.
+
+**Was die Vorlage markieren muss.** Das Tool kann nur Stellen ausfüllen, die die
+Vorlage markiert:
+
+| In Word markieren mit | Das Tool kann dort einsetzen |
+|---|---|
+| Inhaltssteuerelement mit Titel (Registerkarte Entwicklertools) | Eine Spalte, eine Antwort von dir, das heutige Datum oder den Text der Vorlage |
+| Textmarke um Zeilen (Einfügen, Textmarke) | Zeilen, die sich für jede Zeile der Liste oder für erfasste Einträge wiederholen; einzelne Zeilen, nach denen jedes Mal gefragt wird |
+| Textmarke über Zellen einer Tabellenzeile | Die Zeile, wiederholt |
+
+**Der Ablauf.**
+
+1. Wähle die Word-Vorlage und füge ihre Adresse ein: die Adresszeile des
+   Browsers, die Adresse der Datei oder einen Pfad auf deinem Computer. Ein
+   Freigabelink (*Link kopieren*) lässt sich nicht öffnen. Die Adresse wird nicht
+   gespeichert.
+2. Beim ersten Mal listet das Tool die Stellen der Vorlage mit einem Vorschlag
+   auf: Ein Feld, das wie eine Spalte heisst, erhält diese Spalte, nach jedem
+   anderen Feld wird gefragt. Tippe die Nummer einer Stelle, um sie zu ändern,
+   und Enter, wenn du fertig bist.
+3. Bei einem Abschnitt sagst du, welche Zeilen zusammengehören und sich
+   wiederholen, und was jeder ihrer Teile erhält. Ein Teil ist, was ein
+   Tabulator trennt, oder eine Zelle einer Tabellenzeile. Zeilen, die du
+   weglässt, dienen nur als Muster; leere Zeilen werden mit dem Block
+   wiederholt. Eine Spalte mit Nummern wie 4 und 4.1 bestimmt die
+   Überschriftenebene, und ein Punkt, der nur Unterpunkte hat, erhält eine
+   Überschrift, nach deren Titel gefragt wird.
+4. Deine Zuordnung wird für diese Vorlage und Liste gespeichert und beim nächsten
+   Mal angeboten.
+5. Beantworte die Fragen zum Lauf; Enter behält, was angezeigt wird. Bei
+   erfassten Einträgen lässt du den ersten Teil leer, um aufzuhören.
+
+Die gespeicherten Zuordnungen sind XML-Dateien in
+`%LOCALAPPDATA%\gbj\office365_tools\mappings`. Du musst nie eine schreiben; du
+kannst jemandem eine Kopie geben. Darin stehen die Spalten deiner Liste, behalte
+die Dateien also bei deinen eigenen. Ändern sich Vorlage oder Ansicht, sagt das
+Tool, was nicht mehr passt, und fragt erneut danach.
+
+Angeboten werden die Spalten der Ansicht. Die Vorlage bestimmt Gestaltung und
+Nummerierung; nummeriert Word eine Überschrift anders als die Liste, sagt das
+Tool es. Links in Rich-Text werden zu reinem Text, Bilder werden weggelassen.
+Das fertige PDF wird zurückgelesen und jeder Text darin gesucht.
 
 ## Die Upload-Prüfung (Doppelklick)
 

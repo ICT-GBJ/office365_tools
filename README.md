@@ -533,7 +533,7 @@ machine rather than theirs.
 
 | Area | Commands |
 |---|---|
-| **Connection** | `Connect-O365` `Disconnect-O365` `Get-O365Connection` |
+| **Connection** | `Connect-O365` `Disconnect-O365` `Get-O365Connection` `Remove-O365SavedSignIn` |
 | **Profiles** | `Get-O365Profile` `Set-O365Profile` `Remove-O365Profile` |
 | **Logging** | `Start-O365Log` `Stop-O365Log` |
 | **Permissions** | `Get-SpoPermissionMismatch` `Repair-SpoPermissionInheritance` `Get-SpoPermissionReport` `Find-SpoOrphanedPermission` `Grant-SpoPermission` `Revoke-SpoPermission` |
@@ -542,9 +542,10 @@ machine rather than theirs.
 | **List columns** | `Get-SpoListFieldSchema` `Add-SpoListField` |
 | **Scheduling** | `Get-SpoRecurringDate` |
 | **Document Sets** | `Get-SpoDocumentSet` `Get-SpoDocumentSetMismatch` `Get-SpoDocumentSetRegisterEntry` `Repair-SpoDocumentSetMetadata` `Test-SpoDocumentSetSharedColumn` |
-| **Library health** | `Test-SpoLibraryHealth` `Test-SpoFileName` `Test-SpoPathLength` `Compare-SpoFolder` `ConvertFrom-SpoAddress` |
+| **Library health** | `Test-SpoLibraryHealth` `Test-SpoFileName` `Test-SpoPathLength` `Compare-SpoFolder` `ConvertFrom-SpoAddress` `Add-SpoDocument` |
 | **List items** | `Add-SpoListItem` `Update-SpoListItem` `Update-SpoListItemLinkText` `Export-SpoListItem` `Import-SpoListItem` |
-| **Reporting** | `Export-SpoReport` `Export-SpoListPdf` `Get-SpoListView` `Test-SpoPdfContent` |
+| **Reporting** | `Export-SpoReport` `Export-SpoListPdf` `Get-SpoListView` `Get-SpoListColumnWidth` `Test-SpoPdfContent` |
+| **Word templates** | `Save-SpoTemplate` `Get-SpoTemplatePlace` `Get-SpoViewColumn` `Get-SpoTemplateSuggestion` `Test-SpoTemplateMapping` `Read-SpoTemplateMapping` `Export-SpoTemplateMapping` `Get-SpoTemplateDraft` `Export-SpoTemplateDocument` |
 
 Full help for any of them:
 

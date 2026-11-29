@@ -288,6 +288,44 @@ Get-SpoDocumentSetRegisterEntry -Library Projekte -Register Mappen |
 Import-Csv data/rows.csv | Export-SpoListPdf -Path out/rows.pdf
 ```
 
+## Filling a Word template
+
+The same rows can fill a Word template instead of a table. The template marks
+what can be filled with content controls and bookmarks; a *mapping* says what
+goes into which of them. Nothing about a particular list or template is in the
+module.
+
+```powershell
+$template = Save-SpoTemplate -Address 'https://contoso.sharepoint.com/sites/team/Shared%20Documents/Letter.dotx'
+$place    = Get-SpoTemplatePlace -Path $template          # fields and sections
+$column   = Get-SpoViewColumn -Library Duties -View 'Current season'
+
+# Propose a mapping, change it, keep it.
+$mapping = Get-SpoTemplateSuggestion -Place $place -Column $column
+$body    = $place.Section | Where-Object Name -EQ 'Body'
+$mapping.Section = @(@{
+    Name = 'Body'; Fingerprint = $body.Fingerprint
+    Block = @(@{ First = 1; Last = 2; Source = 'Rows'; Line = @(
+                @{ Index = 1; Part = @(@{ Index = 1; Source = 'Column'; Column = 'Title' }) }
+                @{ Index = 2; Part = @(@{ Index = 1; Source = 'Column'; Column = 'Notes' }) }) })
+})
+Export-SpoTemplateMapping -Mapping $mapping -Path ./letter.xml
+
+# Read the rows, see what is asked, and make the PDF.
+$draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -TemplatePath $template -Mapping ./letter.xml
+$draft.Question | Format-Table Id, Label, Default, Value
+Export-SpoTemplateDocument -Draft $draft -Folder out -Answer @{ 'Field|Place' = 'Bern' }
+```
+
+The document is written as XML into a copy of the template, so Word is needed
+only to make the PDF. `Test-SpoTemplateMapping` says what of a kept mapping no
+longer fits. A mapping names your list's columns: keep it out of any repository.
+
+A block's lines are the patterns of its output, so the template does the layout.
+With `LevelBy` naming a column of numbers such as `4` and `4.1`, heading styles
+(or the levels of a numbered list) choose the lines each row is written with; a
+block's `Level` entries can name them instead.
+
 ## Requirements and limits
 
 **A Chromium-based browser.** Edge, Chrome, Chromium or Brave. Edge is on every

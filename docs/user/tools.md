@@ -39,7 +39,9 @@ print. It only reads; it never changes anything in SharePoint.
    site, names no list, so you are asked. Put the address in `list-to-pdf.xml` and it
    stops asking. Your copy of that file is in `%LOCALAPPDATA%\gbj\office365_tools`
    (paste this into the address bar of Explorer). The first run puts it there,
-   moving the one beside the launcher if there is one, and says so.
+   moving the one beside the launcher if there is one, and says so. With the
+   site in the file and no list named, you are still asked for the address of a
+   list or of one of its views; Enter lets you pick from the lists of the site.
 3. Sign in with your work account, then pick the **list** and the **view** from
    numbered lists. The views are the stored selections of that list, named as the
    view picker in SharePoint names them; Enter takes the default view. In
@@ -50,7 +52,9 @@ print. It only reads; it never changes anything in SharePoint.
    before 10), and rows with nothing in a column come last.
    To keep sub-items together, name the number column in `<GroupByNumber>`:
    4, 4.1 and 4.2 are then printed under one heading for 4.
-4. Type why you are exporting it, or press Enter to leave that out. The reason goes
+4. Choose what to make of it: a **table**, as described here, or your own
+   **Word template** (see below). `<Format>` in `list-to-pdf.xml` stops the
+   question. For a table, type why you are exporting it, or press Enter to leave that out. The reason goes
    on the first page.
    Then it asks whether to change the width of columns. Answer `y` to see every
    column with its width, pick one by its number and type the new width in
@@ -95,6 +99,50 @@ writes no PDF.
 Needs PowerShell 7 (the launcher says how to get it) and, for the sign-in, the
 application ID of your organisation. A list a person cannot read in SharePoint
 cannot be printed.
+
+### A Word template of your own
+
+The list can fill a Word template, such as the one your minutes or your letters
+are written with. The tool knows nothing about your template or your list: you
+say once what goes where. Making the PDF needs Word on your computer.
+
+**What a template has to mark.** The tool can only fill places the template
+marks:
+
+| Mark it in Word with | The tool can put there |
+|---|---|
+| A content control with a title (Developer tab) | A column, an answer you type, today's date, or the template's text |
+| A bookmark around lines (Insert, Bookmark) | Lines repeated for each row of the list or for entries you type; single lines asked each time |
+| A bookmark across cells of a table row | The row, repeated |
+
+**The run.**
+
+1. Choose the Word template and paste its address: the address bar of the
+   browser, the file's own address, or a path on your computer. A *Copy link*
+   sharing link cannot be opened. The address is not saved.
+2. The first time, the tool lists the places of the template with a proposal for
+   each: a field named like a column takes that column, every other field is
+   asked for. Type the number of a place to change it, and press Enter when done.
+3. For a section, say which lines belong together and repeat, and what each of
+   their parts takes. A part is what a tab stop separates, or a cell of a table
+   row. Lines you leave out are only patterns; empty lines are repeated with the
+   block. A column of numbers such as 4 and 4.1 chooses the heading level, and
+   an item that only has sub-items is given a heading whose title you are asked
+   for.
+4. Your choices are saved for this template and list and offered the next time.
+5. Answer the questions of the run; Enter keeps what is shown. For entries you
+   type, leave the first part empty to stop.
+
+The saved choices are XML files in
+`%LOCALAPPDATA%\gbj\office365_tools\mappings`. You never have to write one; a
+colleague can be given a copy. They name your list's columns, so keep them with
+your own files. When the template or the view changes, the tool says what no
+longer fits and asks for it again.
+
+The columns offered are those of the view. The template decides the layout and
+the numbering; where Word numbers a heading otherwise than the list, the tool
+says so. Links in rich text become plain text and pictures are left out. The
+finished PDF is read back and every text looked for.
 
 ## The Upload checker (double-click)
 
