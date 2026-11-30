@@ -43,6 +43,7 @@ function Read-Template {
             return $path
         }
         catch {
+            Clear-O365PendingInput
             Write-Host ('  ' + $_.Exception.Message) -ForegroundColor Yellow
         }
     }
@@ -657,6 +658,7 @@ function Edit-ToolMapping {
 
         $number = 0
         if (-not [int]::TryParse($answer, [ref]$number) -or $number -lt 1 -or $number -gt $total) {
+            Clear-O365PendingInput
             Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Choice.Invalid' $total)) -ForegroundColor Yellow
             continue
         }

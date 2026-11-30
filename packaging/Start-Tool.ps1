@@ -90,10 +90,11 @@ function Write-Problem {
 # the very file the module and the tools use, so none of them can drift.
 $languageFile = Join-Path $Root 'src\Office365Tools\Private\Shared\Language.ps1'
 $outputFile = Join-Path $Root 'src\Office365Tools\Private\Shared\OutputPath.ps1'
+$inputFile = Join-Path $Root 'src\Office365Tools\Private\Shared\ConsoleInput.ps1'
 
 # Nothing can be said in a language until this file is there, so this one
 # message is English only.
-foreach ($needed in $languageFile, $outputFile) {
+foreach ($needed in $languageFile, $outputFile, $inputFile) {
     if (-not (Test-Path -LiteralPath $needed)) {
         Write-Problem -Title 'Part of the tools is missing.' -Detail @(
             "Not found: $($needed.Substring($Root.Length).TrimStart('\'))",
@@ -106,6 +107,8 @@ foreach ($needed in $languageFile, $outputFile) {
 . $languageFile
 # Where the tools write unless told otherwise, the same rule the tools follow.
 . $outputFile
+# What a pasted text leaves in the console after an answer that is none.
+. $inputFile
 
 $menuResources = @(
     (Join-Path $Root 'src\Office365Tools\Resources'),
@@ -595,6 +598,10 @@ function Read-ToolFromList {
 
         $choice = 0
         [void][int]::TryParse($answer, [ref]$choice)
+        if ($choice -lt 1 -or $choice -gt $Tools.Count) {
+            Clear-O365PendingInput
+            Write-Host ('  ' + (Get-MenuString 'Menu.Invalid' $Tools.Count)) -ForegroundColor Yellow
+        }
     }
 
     return $Tools[$choice - 1]
@@ -792,6 +799,8 @@ function Read-NextStep {
         if ([int]::TryParse($answer, [ref]$number) -and $number -ge 1 -and $number -le $choices.Count) {
             return $choices[$number - 1].Value
         }
+        Clear-O365PendingInput
+        Write-Host ('  ' + (Get-MenuString 'Menu.Invalid' $choices.Count)) -ForegroundColor Yellow
     }
 }
 

@@ -222,6 +222,12 @@ Describe 'The tool menu, as a numbered list' -Skip:(-not $canRunWindowsPowerShel
         $english.Text | Should -Not -BeLike '*upload-check.xml*'
     }
 
+    It 'says so for an answer that is no number on its list, and asks again' {
+        $result = Invoke-Menu -Language 'en' -Answer 'The places of the template:', '9', '2'
+
+        ([regex]::Matches($result.Text, 'Please type a number from 1 to 2\.')).Count | Should -Be 2
+    }
+
     It 'shows where the user guide is, in the language in use' {
         (Invoke-Menu -Language 'en').Text | Should -BeLike '*User guide: https://gbj-ict.github.io/office365_tools/*'
         (Invoke-Menu -Language 'de').Text | Should -BeLike '*Benutzerhandbuch: https://gbj-ict.github.io/office365_tools/de/*'

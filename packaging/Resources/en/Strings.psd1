@@ -40,4 +40,6 @@
     {1}
 
 Show this window to whoever sent you this file.'
+
+    'Menu.Invalid'              = 'Please type a number from 1 to {0}.'
 }

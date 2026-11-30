@@ -135,6 +135,7 @@ if ($Language) {
 
 # Where the tools may write: the same rule the other launcher scripts follow.
 . (Join-Path $PSScriptRoot '..' '..' 'src' 'Office365Tools' 'Private' 'Shared' 'OutputPath.ps1')
+. (Join-Path $PSScriptRoot '..' '..' 'src' 'Office365Tools' 'Private' 'Shared' 'ConsoleInput.ps1')
 
 function Get-LauncherString {
     param(
@@ -190,6 +191,7 @@ function Read-Choice {
             return ($number - 1)
         }
 
+        Clear-O365PendingInput
         Write-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Choice.Invalid' $Option.Count)) -ForegroundColor Yellow
     }
 }
@@ -205,6 +207,7 @@ function Read-YesNo {
         $answer = "$(Read-Host ('  ' + $Question + ' ' + (Get-LauncherString 'ListPdf.Prompt.YesNo.DefaultNo')))".Trim()
         if (-not $answer -or $answer -in 'n', 'no', 'nein') { return $false }
         if ($answer -in 'y', 'yes', 'j', 'ja') { return $true }
+        Clear-O365PendingInput
     }
 }
 
@@ -374,6 +377,7 @@ try {
 
         Write-Problem -Title $problem.Title -Detail $problem.Detail
         if (-not $ask) { exit 2 }
+        Clear-O365PendingInput
     }
 
     if ($target -match '^https?://') {

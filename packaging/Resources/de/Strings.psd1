@@ -40,4 +40,6 @@
     {1}
 
 Zeige dieses Fenster der Person, die dir diese Datei geschickt hat.'
+
+    'Menu.Invalid'              = 'Bitte tippe eine Nummer von 1 bis {0}.'
 }

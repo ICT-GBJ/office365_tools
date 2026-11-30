@@ -332,17 +332,26 @@ exit 0
         (Invoke-HandOver -Body '<Format>ask</Format>').Arguments | Should -Not -Contain '-Format'
     }
 
-    It 'takes the address of a list typed at its question, or the name of one, and else the site' {
+    It 'takes the address of a list typed at its question, and else the site' {
         $address = 'https://contoso.sharepoint.com/sites/team/Lists/Duties/AllItems.aspx'
         $pasted = Invoke-HandOver -Prompting -Typed $address
-        $named = Invoke-HandOver -Prompting -Typed 'Duties'
         $enter = Invoke-HandOver -Prompting
 
         Get-HandedOver $pasted '-SiteUrl' | Should -Be $address
         $pasted.Arguments | Should -Not -Contain '-List'
-        Get-HandedOver $named '-List' | Should -Be 'Duties'
-        Get-HandedOver $named '-SiteUrl' | Should -Be 'https://contoso.sharepoint.com/sites/team'
+        Get-HandedOver $enter '-SiteUrl' | Should -Be 'https://contoso.sharepoint.com/sites/team'
         $enter.Arguments | Should -Not -Contain '-List'
+    }
+
+    It 'says that something else is no address, and asks again rather than going on' {
+        $address = 'https://contoso.sharepoint.com/sites/team/Lists/Duties/AllItems.aspx'
+
+        $result = Invoke-HandOver -Prompting -Typed 'The places of the template:', $address
+
+        $result.Text | Should -BeLike '*not an address: The places of the template:*'
+        $result.Code | Should -Be 0
+        Get-HandedOver $result '-SiteUrl' | Should -Be $address
+        $result.Arguments | Should -Not -Contain '-List'
     }
 
     It 'passes the columns to sort by as one argument' {

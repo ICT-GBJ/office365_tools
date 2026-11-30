@@ -259,4 +259,9 @@ you the package.'
     'ListPdf.Word.Columns.End'           = 'at the end of the document'
     'ListPdf.Word.Columns.Out'           = 'left out'
     'ListPdf.Word.Map.List'              = 'Where the list goes'
+
+    'ListPdf.Site.Invalid'               = 'That is not an address: {0}
+An address begins with https://. Paste it again, or press Enter to stop.'
+    'ListPdf.List.Invalid'               = 'That is not an address: {0}
+An address begins with https://. Paste it again, or press Enter to choose from the lists.'
 }

@@ -100,6 +100,29 @@ function Read-YesNo {
     }
 }
 
+# Asks until the answer is an address, or nothing. Anything else is said to be
+# none and asked again, rather than taken for the answer to what comes next.
+function Read-Address {
+    param(
+        [string]$Prompt,
+
+        # Enter then chooses from the lists of the site instead of stopping.
+        [switch]$ForList
+    )
+
+    while ($true) {
+        $typed = "$(Read-Host "  $Prompt")".Trim().Trim('"')
+        if (-not $typed -or $typed -match '^https://[^/\s]+') { return $typed }
+
+        Clear-O365PendingInput
+        if ($typed.Length -gt 60) { $typed = $typed.Substring(0, 60) + '...' }
+        $message = Get-LauncherString 'ListPdf.Site.Invalid' $typed
+        if ($ForList) { $message = Get-LauncherString 'ListPdf.List.Invalid' $typed }
+        Write-Host ''
+        Write-Host "  $message" -ForegroundColor Yellow
+    }
+}
+
 # -- Locate the pieces -------------------------------------------------------
 # This file lives in packaging/ListToPdf/ wherever it runs -- the repository, or
 # a release fetched from GitHub, which keeps the same layout -- so the rest is
@@ -119,7 +142,7 @@ $resources = @(
 
 # Nothing can be said in a language until the shared files and the English
 # texts are there, so this one message is English only.
-$needed = @('Language.ps1', 'ClientId.ps1', 'OutputPath.ps1') | ForEach-Object { Join-Path $shared $_ }
+$needed = @('Language.ps1', 'ClientId.ps1', 'OutputPath.ps1', 'ConsoleInput.ps1') | ForEach-Object { Join-Path $shared $_ }
 $needed += $resources | ForEach-Object { Join-Path $_ 'en\Strings.psd1' }
 $absent = @($needed | Where-Object { -not (Test-Path -LiteralPath $_) })
 
@@ -139,6 +162,7 @@ if ($absent.Count -gt 0) {
 . (Join-Path $shared 'Language.ps1')
 . (Join-Path $shared 'ClientId.ps1')
 . (Join-Path $shared 'OutputPath.ps1')
+. (Join-Path $shared 'ConsoleInput.ps1')
 
 function Get-LauncherString {
     param(
@@ -331,9 +355,8 @@ if ($siteUrl -and -not $list -and -not $NoPrompt) {
     Write-Host ''
     Write-Host ('  ' + (Get-LauncherString 'ListPdf.List.Question')) -ForegroundColor Cyan
     Write-Host ('  ' + (Get-LauncherString 'ListPdf.List.Help' $siteUrl)) -ForegroundColor Gray
-    $typed = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.List.Prompt')))".Trim().Trim('"')
-    if ($typed -match '^https://[^/\s]+') { $siteUrl = $typed }
-    elseif ($typed) { $list = $typed }
+    $typed = Read-Address -Prompt (Get-LauncherString 'ListPdf.List.Prompt') -ForList
+    if ($typed) { $siteUrl = $typed }
 }
 
 if (-not $siteUrl -and -not $NoPrompt) {
@@ -342,7 +365,7 @@ if (-not $siteUrl -and -not $NoPrompt) {
     foreach ($line in (Get-LauncherLines 'ListPdf.Site.Help')) {
         Write-Host "  $line" -ForegroundColor Gray
     }
-    $siteUrl = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Site.Prompt')))".Trim().Trim('"')
+    $siteUrl = Read-Address -Prompt (Get-LauncherString 'ListPdf.Site.Prompt')
 }
 
 $clientInfo = Resolve-O365ClientId -Configured (Get-Setting -Name 'ClientId') `

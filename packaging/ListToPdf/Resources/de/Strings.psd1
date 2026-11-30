@@ -260,4 +260,9 @@ geschickt hat.'
     'ListPdf.Word.Columns.End'           = 'am Ende des Dokuments'
     'ListPdf.Word.Columns.Out'           = 'weggelassen'
     'ListPdf.Word.Map.List'              = 'Wohin die Liste kommt'
+
+    'ListPdf.Site.Invalid'               = 'Das ist keine Adresse: {0}
+Eine Adresse beginnt mit https://. Füge sie nochmals ein, oder drücke Enter zum Abbrechen.'
+    'ListPdf.List.Invalid'               = 'Das ist keine Adresse: {0}
+Eine Adresse beginnt mit https://. Füge sie nochmals ein, oder drücke Enter, um aus den Listen zu wählen.'
 }
