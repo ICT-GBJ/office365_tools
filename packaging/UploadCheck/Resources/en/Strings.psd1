@@ -103,7 +103,7 @@ whole path came along.'
     'Upload.Menu.Option1'                = '    1) Check this folder before I upload it        (no sign-in)'
     'Upload.Menu.Option2'                = '    2) I uploaded it already - did everything arrive?  (sign-in)'
     'Upload.Menu.Option3'                = '    3) Both'
-    'Upload.Menu.Prompt'                 = 'Number [1]'
+    'Upload.Menu.Prompt'                 = 'Number (1-3, Enter = 1)'
 
     'Upload.NextStep.FromFile'           = 'Once it is uploaded, set Mode in upload-check.xml to ask and start this again to check that everything arrived.'
     'Upload.NextStep.FromMenu'           = 'Once it is uploaded, start this again and choose 2 to check that everything arrived.'

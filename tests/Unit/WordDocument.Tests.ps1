@@ -232,7 +232,7 @@ Describe 'Get-SpoTemplateDraft' {
         $room = $draft.Question | Where-Object Id -EQ 'Field|Room'
         $room.Default | Should -Be 'Click to enter'
         $room.Value | Should -Be "Last`nInvoice`nParty"
-        ($draft.Question | Where-Object Id -EQ 'Line|Body|3|2').Label | Should -Be 'Body, line 3, part 2'
+        ($draft.Question | Where-Object Id -EQ 'Line|Body|3|2').Label | Should -Be 'Body, under 1. Opening, part 2'
         $draft.Entry.Id | Should -Be @('Body|5')
         $draft.Entry[0].Part.Key | Should -Be @('5.3', '5.4')
         $draft.Entry[0].Part.Default | Should -Be @('00/00', 'TASK')

@@ -81,6 +81,32 @@ Describe 'Get-SpoTemplatePlace' {
         @($overview.Line | Where-Object { $null -ne $_.Level }) | Should -BeNullOrEmpty
     }
 
+    It 'names each numbered line with the number Word shows in front of it' {
+        $script:Body.Line[0].Label | Should -Be '1.'
+        # The fixed heading, then the item and its sub-item, then the last one.
+        @($script:Body.Line | Where-Object { $null -ne $_.Level } | ForEach-Object { $_.Label }) |
+            Should -Be @('1.', '2.', '3.', '3.1', '4.')
+        $script:Body.Line[7].Label | Should -Be '>'
+        $script:Body.Line[1].Label | Should -BeNullOrEmpty
+
+        $overview = $script:Place.Section | Where-Object Name -EQ 'Overview'
+        $overview.Line.Label | Should -Be @('1.', '2.', '2.1', '3.')
+    }
+
+    It 'writes counters as letters and Roman numbers where a list does' -ForEach @(
+        @{ Number = 3; Format = 'lowerLetter'; Text = 'c' }
+        @{ Number = 28; Format = 'upperLetter'; Text = 'BB' }
+        @{ Number = 14; Format = 'lowerRoman'; Text = 'xiv' }
+        @{ Number = 1999; Format = 'upperRoman'; Text = 'MCMXCIX' }
+        @{ Number = 7; Format = 'decimalZero'; Text = '07' }
+        @{ Number = 7; Format = 'decimal'; Text = '7' }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Number = $Number; Format = $Format; Text = $Text } {
+            param($Number, $Format, $Text)
+            ConvertTo-SpoWordNumberText -Number $Number -Format $Format | Should -BeExactly $Text
+        }
+    }
+
     It 'does not count the paragraph a bookmark merely ends at' {
         $script:Body.Line[-1].Text | Should -Be 'none'
     }

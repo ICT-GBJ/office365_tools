@@ -10,8 +10,9 @@
                a table. Insert one in Word with Insert, Bookmark.
 
     Each line of a section has parts: what its tab stops separate, or the cells
-    of a row. Level is that of a heading style (1 for a first-level heading) and
-    ListLevel that of a numbered paragraph.
+    of a row. Level is that of a heading style (1 for a first-level heading),
+    ListLevel that of a numbered paragraph, and Label the number Word shows in
+    front of it, such as '4.1'.
 
     Word is not needed, and nothing is changed.
 .PARAMETER Path
@@ -20,7 +21,7 @@
 .OUTPUTS
     PSCustomObject 'Office365Tools.TemplatePlace': Path, Field (Name, Kind, Text,
     MultiLine, Count) and Section (Name, Fingerprint and Line: Index, Kind,
-    Style, Level, ListLevel, Text, Part).
+    Style, Level, ListLevel, Label, Text, Part).
 .EXAMPLE
     (Get-SpoTemplatePlace -Path ./letter.dotx).Field
 .EXAMPLE
@@ -49,7 +50,7 @@ function Get-SpoTemplatePlace {
                 [pscustomobject]@{
                     Name        = $_.Name
                     Fingerprint = $_.Fingerprint
-                    Line        = @($_.Line | Select-Object -Property Index, Kind, Style, Level, ListLevel, Text, Part)
+                    Line        = @($_.Line | Select-Object -Property Index, Kind, Style, Level, ListLevel, Label, Text, Part)
                 }
             })
     }

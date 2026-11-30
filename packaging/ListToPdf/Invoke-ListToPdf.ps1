@@ -182,7 +182,7 @@ function Read-Choice {
 
     while ($true) {
         Write-Host ''
-        $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Choice.Prompt' ($Default + 1))))".Trim()
+        $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Run.Choice.Prompt' ($Default + 1) $Option.Count)))".Trim()
 
         if (-not $answer) { return $Default }
 

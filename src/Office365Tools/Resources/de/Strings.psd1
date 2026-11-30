@@ -18,7 +18,7 @@
     'Language.Picker.Option1'                                  = '    1) English'
     'Language.Picker.Option2'                                  = '    2) Deutsch'
     'Language.Picker.Option3'                                  = '    3) Windows folgen'
-    'Language.Picker.Prompt'                                   = 'Nummer, oder Enter zum Beibehalten'
+    'Language.Picker.Prompt'                                   = 'Nummer (1-3), oder Enter zum Beibehalten'
 
     'Language.Follow'                                          = 'Windows folgen'
 
@@ -678,9 +678,9 @@
     'Word.Export.Wrote'                                        = '''{0}'' geschrieben: {1} Zeile(n), {2} Seite(n), {3} Prüffehler.'
     'Word.Pdf.Missing'                                         = 'Word konnte nicht gestartet werden; zum Ausfüllen einer Vorlage braucht es Word: {0}'
     'Word.Pdf.NotWritten'                                      = 'Word hat kein PDF nach ''{0}'' geschrieben.'
-    'Word.Question.Line'                                       = '{0}, Zeile {1}'
+    'Word.Question.Line'                                       = '{0}, Absatz {1}'
     'Word.Question.Parent'                                     = 'Titel von Punkt {0}, der in der Liste nur Unterpunkte hat'
-    'Word.Question.Part'                                       = '{0}, Zeile {1}, Teil {2}'
+    'Word.Question.Part'                                       = '{0}, Teil {1}'
     'Word.Warning.AtEnd'                                       = 'Die Vorlage hat keine Stelle für die Zeilen, darum stehen diese Spalten am Ende des Dokuments: {0}'
     'Word.Warning.Below'                                       = 'Diese Spalten haben keine Stelle in der Vorlage; ihre Werte stehen unter jedem Punkt: {0}'
     'Word.Warning.NoNumber'                                    = '{0} Zeile(n) haben keine Nummer in ''{1}''; sie stehen nach den nummerierten.'
@@ -699,4 +699,6 @@
     'Word.Link.Sharing'                                        = 'Ein Freigabelink (''Link kopieren'') lässt sich nicht öffnen. Öffne die Vorlage im Browser und kopiere die Adresse aus der Adresszeile, oder kopiere den Pfad aus den Details der Datei.'
     'Word.Link.Unknown'                                        = 'Das ist nicht die Adresse einer Word-Vorlage (.dotx oder .docx): {0}'
     'Word.Template.NotWord'                                    = '''{0}'' ist keine Word-Vorlage (.dotx) und kein Word-Dokument (.docx).'
+    'Word.Question.Heading'                                    = '{0}, Überschrift {1}'
+    'Word.Question.Under'                                      = '{0}, unter {1}'
 }

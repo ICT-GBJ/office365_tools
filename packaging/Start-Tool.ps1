@@ -586,7 +586,7 @@ function Read-ToolFromList {
         Write-Host ''
         Write-Host ('  ' + (Get-MenuString 'Menu.Docs.Line' (Get-DocumentationUrl -Language $script:LanguageInUse.Language))) -ForegroundColor DarkGray
         Write-Host ''
-        $answer = "$(Read-Host ('  ' + (Get-MenuString 'Menu.List.Prompt')))".Trim()
+        $answer = "$(Read-Host ('  ' + (Get-MenuString 'Menu.List.Prompt' $Tools.Count)))".Trim()
         if (-not $answer) { $answer = '1' }
 
         if ($answer -eq 'l') {
@@ -790,7 +790,7 @@ function Read-NextStep {
 
     while ($true) {
         Write-Host ''
-        try { $answer = "$(Read-Host ('  ' + (Get-MenuString 'Menu.Next.Prompt')))".Trim() }
+        try { $answer = "$(Read-Host ('  ' + (Get-MenuString 'Menu.Next.Prompt' $choices.Count)))".Trim() }
         catch { return $null }
 
         if (-not $answer -and [Console]::IsInputRedirected) { return $null }

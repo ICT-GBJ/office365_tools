@@ -131,9 +131,10 @@ Vorlage markiert:
    Freigabelink (*Link kopieren*) lässt sich nicht öffnen. Die Adresse wird nicht
    gespeichert.
 2. Beim ersten Mal fragt das Tool, **wohin die Zeilen der Liste sollen**: in
-   welchen Abschnitt oder an das Ende des Dokuments. Dann, welche Zeilen des
-   Abschnitts einen Punkt zeigen (es schlägt sie vor, wenn die Vorlage einen Punkt
-   mehrmals zeigt), welche Spalte Nummern wie 4 und 4.1 enthält, und für **jede
+   welchen Abschnitt oder an das Ende des Dokuments. Ein Abschnitt ist ein Teil
+   der Vorlage mit einer Textmarke. Dann, welche seiner Überschriften einen Punkt
+   zeigen, getippt als die Nummern, die Word zeigt, etwa `6-7` (es schlägt sie
+   vor, wenn die Vorlage einen Punkt mehrmals zeigt), welche Spalte Nummern wie 4 und 4.1 enthält, und für **jede
    Spalte**, wohin sie kommt: in eine dieser Zeilen, unter jeden Punkt mit ihrem
    Namen (Enter) oder nirgends. Deine Vorlage musst du dafür nicht ändern: Die
    Textmarken darin sind die Abschnitte.

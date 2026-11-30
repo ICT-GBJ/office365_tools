@@ -13,7 +13,7 @@
     'Menu.Language.Label'       = 'Language / Sprache:'
     'Menu.Docs.Link'            = 'Benutzerhandbuch (online)'
     'Menu.Docs.Line'            = 'Benutzerhandbuch: {0}'
-    'Menu.List.Prompt'          = 'Nummer [1]'
+    'Menu.List.Prompt'          = 'Nummer (1-{0}, Enter = 1)'
     'Menu.NothingChosen'        = 'Nichts gewählt, also wurde nichts ausgeführt.'
     'Menu.Window.Failed'        = '(Ein Fenster konnte nicht geöffnet werden: {0})'
 
@@ -29,7 +29,7 @@
     'Menu.Next.Again'           = '{0} nochmals'
     'Menu.Next.Menu'            = 'Zurück zum Hauptmenü'
     'Menu.Next.Close'           = 'Schliessen'
-    'Menu.Next.Prompt'          = 'Nummer'
+    'Menu.Next.Prompt'          = 'Nummer (1-{0})'
     'Menu.SignOut'              = 'Die gespeicherte Anmeldung wird entfernt ...'
 
     'Menu.ShowThis'             = 'Zeige dieses Fenster der Person, die dir diese Datei geschickt hat.'

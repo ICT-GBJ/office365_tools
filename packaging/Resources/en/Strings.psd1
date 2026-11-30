@@ -13,7 +13,7 @@
     'Menu.Language.Label'       = 'Language / Sprache:'
     'Menu.Docs.Link'            = 'User guide (online)'
     'Menu.Docs.Line'            = 'User guide: {0}'
-    'Menu.List.Prompt'          = 'Number [1]'
+    'Menu.List.Prompt'          = 'Number (1-{0}, Enter = 1)'
     'Menu.NothingChosen'        = 'Nothing chosen, so nothing was run.'
     'Menu.Window.Failed'        = '(Could not open a window: {0})'
 
@@ -29,7 +29,7 @@
     'Menu.Next.Again'           = '{0} again'
     'Menu.Next.Menu'            = 'Back to the main menu'
     'Menu.Next.Close'           = 'Close'
-    'Menu.Next.Prompt'          = 'Number'
+    'Menu.Next.Prompt'          = 'Number (1-{0})'
     'Menu.SignOut'              = 'Removing the saved sign-in ...'
 
     'Menu.ShowThis'             = 'Show this window to whoever sent you this file.'

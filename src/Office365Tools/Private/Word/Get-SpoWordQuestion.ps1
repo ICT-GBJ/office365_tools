@@ -111,9 +111,14 @@ function Get-SpoWordQuestion {
             $parts = @(1..$line.Part.Count | Where-Object { $line.Part[$_ - 1].Trim() })
             if ($parts.Count -eq 0) { $parts = @(1) }
 
+            # Named by the heading it is or stands under, as Word shows it.
+            $above = @($there.Line | Where-Object { $null -ne $_.Level -and $_.Index -le $index }) | Select-Object -Last 1
+            $where = if (-not $above) { Get-O365String 'Word.Question.Line' $section.Name $index }
+            elseif ($above.Index -eq $index) { Get-O365String 'Word.Question.Heading' $section.Name "$($above.Label)".Trim() }
+            else { Get-O365String 'Word.Question.Under' $section.Name "$($above.Label) $($above.Text)".Trim() }
+
             foreach ($part in $parts) {
-                $label = if ($line.Part.Count -gt 1) { Get-O365String 'Word.Question.Part' $section.Name $index $part }
-                else { Get-O365String 'Word.Question.Line' $section.Name $index }
+                $label = if ($line.Part.Count -gt 1) { Get-O365String 'Word.Question.Part' $where $part } else { $where }
                 & $ask "Line|$($section.Name)|$index|$part" $label $line.Part[$part - 1] '' $false
             }
         }

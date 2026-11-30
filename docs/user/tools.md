@@ -121,8 +121,10 @@ marks:
    browser, the file's own address, or a path on your computer. A *Copy link*
    sharing link cannot be opened. The address is not saved.
 2. The first time, the tool asks **where the rows of the list go**: into which
-   section, or to the end of the document. Then which lines of the section show
-   one item (it proposes them when the template shows an item more than once),
+   section, or to the end of the document. A section is a part of the template
+   with a bookmark. Then which of its headings show one item, typed as the
+   numbers Word shows, such as `6-7` (it proposes them when the template shows an
+   item more than once),
    which column holds numbers such as 4 and 4.1, and for **each column** where it
    goes: into one of those lines, below each item under its name (Enter), or
    nowhere. You do not have to change your template for this: its bookmarks are

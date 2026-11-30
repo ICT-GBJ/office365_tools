@@ -337,7 +337,7 @@ function Write-SpoWordDocument {
             finally { $writer.Dispose() }
         }
 
-        foreach ($name in @($Template.Part.Keys | Where-Object { $_ -ne 'word/styles.xml' })) {
+        foreach ($name in @($Template.Part.Keys | Where-Object { $_ -notin 'word/styles.xml', 'word/numbering.xml' })) {
             & $replace $name $Template.Part[$name].OuterXml
         }
 

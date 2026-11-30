@@ -105,7 +105,7 @@ eingefügt hast, stelle sicher, dass der ganze Pfad mitgekommen ist.'
     'Upload.Menu.Option1'                = '    1) Diesen Ordner prüfen, bevor ich ihn hochlade     (ohne Anmeldung)'
     'Upload.Menu.Option2'                = '    2) Ich habe ihn schon hochgeladen - ist alles angekommen?  (mit Anmeldung)'
     'Upload.Menu.Option3'                = '    3) Beides'
-    'Upload.Menu.Prompt'                 = 'Nummer [1]'
+    'Upload.Menu.Prompt'                 = 'Nummer (1-3, Enter = 1)'
 
     'Upload.NextStep.FromFile'           = 'Sobald alles hochgeladen ist, setze Mode in upload-check.xml auf ask und starte die Prüfung nochmals, um zu prüfen, ob alles angekommen ist.'
     'Upload.NextStep.FromMenu'           = 'Sobald alles hochgeladen ist, starte die Prüfung nochmals und wähle 2, um zu prüfen, ob alles angekommen ist.'

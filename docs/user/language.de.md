@@ -30,7 +30,7 @@ in dem du Zahlen und Buchstaben eintippst:
    Sprache: Deutsch        (L = ändern / change)
    ```
 
-3. Tippe hinter **Nummer [1]** den Buchstaben **L** und drücke die Eingabetaste.
+3. Tippe hinter **Nummer (1-3, Enter = 1)** den Buchstaben **L** und drücke die Eingabetaste.
 4. Tippe die Zahl der gewünschten Sprache (English, Deutsch oder Windows folgen) und
    drücke die Eingabetaste. Drückst du nur die Eingabetaste, bleibt alles, wie es ist.
 5. Die Frage erscheint nochmals, jetzt in der gewählten Sprache. Wähle nun wie

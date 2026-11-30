@@ -13,8 +13,8 @@
                underscore, are left out.
 
     A line's parts are what its tab stops separate, or the cells of a row. Its
-    level is that of a heading style, and its list level that of a numbered
-    paragraph.
+    level is that of a heading style, its list level that of a numbered
+    paragraph, and its label the number Word shows in front of it.
 
     No Word is needed: a .docx or .dotx is a ZIP of XML.
 .PARAMETER Path
@@ -43,7 +43,7 @@ function Read-SpoWordTemplate {
         try {
             # The body first, so a field is shown as the body has it.
             $names = @($zip.Entries | ForEach-Object { $_.FullName } |
-                    Where-Object { $_ -match '^word/(document|styles|header\d*|footer\d*)\.xml$' } |
+                    Where-Object { $_ -match '^word/(document|styles|numbering|header\d*|footer\d*)\.xml$' } |
                     Sort-Object { $_ -ne 'word/document.xml' }, { $_ })
             if ('word/document.xml' -notin $names) { throw [System.IO.InvalidDataException]::new('word/document.xml') }
 
@@ -68,6 +68,7 @@ function Read-SpoWordTemplate {
     $document = $parts['word/document.xml']
     $ns = Get-SpoWordNamespace -Document $document
     $styles = if ($parts.Contains('word/styles.xml')) { Get-SpoWordStyleTable -Document $parts['word/styles.xml'] } else { @{} }
+    $labels = Get-SpoWordListLabel -Document $document -Numbering $parts['word/numbering.xml'] -Style $styles
 
     [pscustomobject]@{
         Path      = $full
@@ -75,7 +76,7 @@ function Read-SpoWordTemplate {
         Namespace = $ns
         Style     = $styles
         Field     = @(Get-SpoWordField -Part $parts)
-        Section   = @(Get-SpoWordSection -Document $document -Style $styles)
+        Section   = @(Get-SpoWordSection -Document $document -Style $styles -Label $labels)
     }
 }
 
@@ -135,7 +136,7 @@ function Get-SpoWordField {
 
     $fields = [ordered]@{}
     foreach ($name in $Part.Keys) {
-        if ($name -eq 'word/styles.xml') { continue }
+        if ($name -in 'word/styles.xml', 'word/numbering.xml') { continue }
         $ns = Get-SpoWordNamespace -Document $Part[$name]
 
         foreach ($control in $Part[$name].SelectNodes('//w:sdt', $ns)) {
@@ -282,7 +283,10 @@ function Get-SpoWordSection {
         [System.Xml.XmlDocument]$Document,
 
         [Parameter(Mandatory)]
-        [hashtable]$Style
+        [hashtable]$Style,
+
+        [Parameter()]
+        [hashtable]$Label = @{}
     )
 
     $ns = Get-SpoWordNamespace -Document $Document
@@ -296,7 +300,7 @@ function Get-SpoWordSection {
         $index = 0
         $lines = @(foreach ($node in (Get-SpoWordSpan -Start $start -End $end)) {
                 $index++
-                Get-SpoWordLine -Node $node -Index $index -Style $Style
+                Get-SpoWordLine -Node $node -Index $index -Style $Style -Label $Label
             })
         if ($lines.Count -eq 0) { continue }
 
@@ -324,7 +328,10 @@ function Get-SpoWordLine {
         [int]$Index,
 
         [Parameter(Mandatory)]
-        [hashtable]$Style
+        [hashtable]$Style,
+
+        [Parameter()]
+        [hashtable]$Label = @{}
     )
 
     $ns = Get-SpoWordNamespace -Document $Node.OwnerDocument
@@ -365,6 +372,7 @@ function Get-SpoWordLine {
         Style     = $(if ($of -and $of.Name) { $of.Name } else { $styleId })
         Level     = $level
         ListLevel = $listLevel
+        Label     = $(if ($paragraph -and $Label.ContainsKey($paragraph)) { $Label[$paragraph] } else { '' })
         Text      = $part -join "`t"
         Part      = [string[]]$part
         Node      = $Node

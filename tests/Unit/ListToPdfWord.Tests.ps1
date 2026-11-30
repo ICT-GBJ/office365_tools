@@ -60,11 +60,12 @@ BeforeAll {
     }
 
     # The first questions of a new template: where the list goes. Here into the
-    # section 'Overview' (the first), lines 2 and 3, with the levels from 'Item
-    # no.' (the first column); Enter puts the title on the headings and the other
-    # columns below each item. Then the field 'Readers' is left alone.
+    # section 'Overview' (the first), under the heading Word numbers 2, with the
+    # levels from 'Item no.' (the first column); Enter puts the title on the
+    # headings and the other columns below each item. Then the field 'Readers' is
+    # left alone.
     $script:SetUp = @(
-        '1', '2-3', '2', '', '', ''
+        '1', '2', '2', '', '', ''
         '1', '1'
         ''
     )
@@ -122,8 +123,9 @@ Describe 'The tool, filling a Word template' {
         $said = $global:ToolWordSaid -join "`n"
         # The list is asked about before anything else.
         $said | Should -BeLike '*say where the list goes*Where does the column "Subject" go?*The places of the template*'
-        $said | Should -BeLike '*1) Field "Readers": ask each time*2) Field "Day": column "Day"*6) Section "Overview" (4 lines): lines 2-3 for each row*'
-        $said | Should -BeLike '*"Item no.": numbers the headings*"Subject": section "Overview", line 2, 3*"Notes": below each item*'
+        $said | Should -BeLike '*1) Bookmark "Overview": from "1. Opening" to "3. Closing"*numbered as Word shows them*2.  ITEM*2.1  SUBITEM*'
+        $said | Should -BeLike '*1) Field "Readers": ask each time*2) Field "Day": column "Day"*6) Bookmark "Overview" (4 paragraphs): heading 2. for each row*'
+        $said | Should -BeLike '*"Item no.": numbers the headings*"Subject": bookmark "Overview": heading 2., heading 2.1*"Notes": below each item*'
 
         $kept = Read-SpoTemplateMapping -Path $script:Mapping
         $kept.Section[0].Block[0].LevelBy | Should -Be 'Nr'
@@ -180,7 +182,7 @@ Describe 'The tool, filling a Word template' {
         Invoke-Tool -Answer $script:AtEnd | Should -Be 0
 
         $said = $global:ToolWordSaid -join "`n"
-        $said | Should -BeLike "*no column 'Gone'*say where the list goes*6) Section ""Overview"" (4 lines): as the template has it*"
+        $said | Should -BeLike "*no column 'Gone'*say where the list goes*6) Bookmark ""Overview"" (4 paragraphs): as the template has it*"
         @((Read-SpoTemplateMapping -Path $script:Mapping).Section) | Should -BeNullOrEmpty
     }
 
@@ -230,7 +232,7 @@ Describe 'The tool, filling a Word template' {
 
         Invoke-Tool -Answer ($script:AtEnd + $setUp) | Should -Be 0
 
-        @($global:ToolWordSaid | Where-Object { $_ -like '*line numbers from 1 to 14*' }).Count | Should -Be 3
+        @($global:ToolWordSaid | Where-Object { $_ -like '*paragraph numbers from 1 to 14*' }).Count | Should -Be 3
     }
 
     It 'stops where it may not ask and nothing says what goes where' {
@@ -271,6 +273,38 @@ Describe 'The tool, filling a Word template' {
         Get-PatternRange -Section $section | Should -Be '3-8'
         Get-PatternRange -Section ([pscustomobject]@{ Line = @(& $line 1 1 'Welcome') }) | Should -Be '1'
         Get-PatternRange -Section ([pscustomobject]@{ Line = @((& $line 1 1 'Welcome'), (& $line 2 1 'Goodbye')) }) | Should -BeNullOrEmpty
+    }
+
+    It 'takes headings by the numbers Word shows, with everything under them' {
+        . (Join-Path $script:RepoRoot 'packaging/ListToPdf/Export-Template.ps1')
+        $line = { param($Index, $Level, $Label) [pscustomobject]@{ Index = $Index; Level = $Level; ListLevel = $null; Label = $Label; Text = 'x' } }
+        $lines = (& $line 1 1 '5.'), (& $line 2 $null ''), (& $line 3 1 '6.'), (& $line 4 $null '>'), (& $line 5 1 '7.'),
+        (& $line 6 2 '7.1'), (& $line 7 $null ''), (& $line 8 1 '8.')
+        $headings = @(Get-SectionHeading -Line $lines)
+
+        $headings.Key | Should -Be @('5', '6', '7', '7.1', '8')
+        foreach ($typed in @{ Text = '6-7'; Lines = '3-7' }, @{ Text = '6.'; Lines = '3-4' }, @{ Text = '7'; Lines = '5-7' },
+            @{ Text = '7.1'; Lines = '6-7' }, @{ Text = ' 6. - 7. '; Lines = '3-7' }, @{ Text = '8'; Lines = '8-8' }) {
+            $range = ConvertFrom-HeadingRange -Text $typed.Text -Heading $headings -Count 8
+            "$($range.First)-$($range.Last)" | Should -Be $typed.Lines -Because "'$($typed.Text)' was typed"
+        }
+        foreach ($wrong in '9', '7-6', '6-9', 'ITEM', '3-') {
+            ConvertFrom-HeadingRange -Text $wrong -Heading $headings -Count 8 | Should -BeNullOrEmpty -Because "'$wrong' names no headings"
+        }
+    }
+
+    It 'counts the headings itself where Word''s numbers do not tell them apart' {
+        . (Join-Path $script:RepoRoot 'packaging/ListToPdf/Export-Template.ps1')
+        $line = { param($Index) [pscustomobject]@{ Index = $Index; Level = 1; ListLevel = $null; Label = ''; Text = 'x' } }
+
+        @(Get-SectionHeading -Line (& $line 1), (& $line 4)).Key | Should -Be @('1', '2')
+    }
+
+    It 'says which numbers each question takes' {
+        Invoke-Tool -Answer '9' | Should -Be 0
+
+        Should -Invoke Read-Host -ParameterFilter { $Prompt -like '*Number (1-5, Enter = *)*' }
+        ($global:ToolWordSaid -join "`n") | Should -BeLike '*type a number between 1 and 5*'
     }
 
     It 'asks for the template''s address until one can be had, and stops on Enter' {

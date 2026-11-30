@@ -49,17 +49,163 @@ function Read-Template {
     }
 }
 
-# A line of a section as it is shown: its number, style and text.
+# A text on one line, cut when it is long.
+function Format-ShortText {
+    param(
+        [string]$Text,
+        [int]$Most = 60
+    )
+
+    $one = $Text -replace '\r?\n', ' / '
+    if ($one.Length -gt $Most) { return $one.Substring(0, $Most - 3) + '...' }
+    return $one
+}
+
+# A paragraph of a section as it is shown: the number to type here, the number
+# Word shows in front of it, its text and its style.
 function Format-TemplateLine {
     param(
         [Parameter(Mandatory)]
         $Line
     )
 
-    $text = (@($Line.Part) -join ' | ') -replace '\r?\n', ' / '
-    if ($text.Length -gt 60) { $text = $text.Substring(0, 57) + '...' }
+    return ('{0,4}  {1,-6} {2}  [{3}]' -f $Line.Index, $Line.Label, (Format-ShortText -Text (@($Line.Part) -join ' | ')), $Line.Style)
+}
 
-    return ('{0,4}  [{1}]  {2}' -f $Line.Index, $Line.Style, $text)
+# The headings of a section, as Word's navigation pane lists them: the
+# paragraphs in a heading style, or else those of a numbered list. Each has the
+# Key a person types for it: Word's number, or a count of the headings where
+# those numbers are missing or not told apart.
+function Get-SectionHeading {
+    param(
+        [object[]]$Line
+    )
+
+    $by = 'Level'
+    $found = @($Line | Where-Object { $null -ne $_.Level })
+    if ($found.Count -eq 0) {
+        $by = 'ListLevel'
+        $found = @($Line | Where-Object { $null -ne $_.ListLevel -and "$($_.Label)" -match '[\p{L}\p{Nd}]' })
+    }
+    if ($found.Count -eq 0) { return }
+
+    $numbers = @($found | ForEach-Object { "$($_.Label)".Trim().TrimEnd('.', ')', ':') })
+    $usable = @($numbers | Where-Object { $_ -match '^[\p{L}\p{Nd}.]+$' } | Sort-Object -Unique).Count -eq $found.Count
+
+    for ($i = 0; $i -lt $found.Count; $i++) {
+        $key = if ($usable) { $numbers[$i] } else { "$($i + 1)" }
+        [pscustomobject]@{
+            Index = $found[$i].Index
+            Depth = $found[$i].$by
+            Key   = $key
+            Shown = $(if ($usable) { $found[$i].Label } else { "$($key))" })
+            Text  = $found[$i].Text
+        }
+    }
+}
+
+# The last paragraph under a heading: the one before the next heading that is
+# not below it.
+function Get-HeadingEnd {
+    param(
+        [object[]]$Heading,
+        $Of,
+        [int]$Count
+    )
+
+    $next = @($Heading | Where-Object { $_.Index -gt $Of.Index -and $_.Depth -le $Of.Depth }) | Select-Object -First 1
+    if ($next) { return $next.Index - 1 }
+    return $Count
+}
+
+# Headings typed as 6, 7.1 or 6-7: the first and last paragraph they take in,
+# everything under them included. Nothing for a number no heading has.
+function ConvertFrom-HeadingRange {
+    param(
+        [string]$Text,
+        [object[]]$Heading,
+        [int]$Count
+    )
+
+    $match = [regex]::Match($Text, '^\s*(?<from>[^\s-]+)(\s*-\s*(?<to>[^\s-]+))?\s*$')
+    if (-not $match.Success) { return }
+
+    $find = {
+        param([string]$Number)
+        $wanted = $Number.TrimEnd('.', ')', ':')
+        @($Heading | Where-Object { $_.Key -eq $wanted }) | Select-Object -First 1
+    }
+    $from = & $find $match.Groups['from'].Value
+    $to = if ($match.Groups['to'].Success) { & $find $match.Groups['to'].Value } else { $from }
+    if (-not $from -or -not $to -or $to.Index -lt $from.Index) { return }
+
+    return [pscustomobject]@{ First = $from.Index; Last = Get-HeadingEnd -Heading $Heading -Of $to -Count $Count }
+}
+
+# The headings that take in a run of paragraphs, as first and last; nothing
+# when the run does not consist of whole headings.
+function Get-HeadingRange {
+    param(
+        [object[]]$Heading,
+        [int]$First,
+        [int]$Last,
+        [int]$Count
+    )
+
+    $within = @($Heading | Where-Object { $_.Index -ge $First -and $_.Index -le $Last })
+    if ($within.Count -eq 0 -or $within[0].Index -ne $First) { return }
+    $top = @($within | Where-Object { $_.Depth -le $within[0].Depth }) | Select-Object -Last 1
+    if ((Get-HeadingEnd -Heading $Heading -Of $top -Count $Count) -ne $Last) { return }
+
+    return [pscustomobject]@{ From = $within[0]; To = $top }
+}
+
+# A run of paragraphs, named by its headings where it is made of whole ones.
+function Format-Range {
+    param(
+        $Section,
+        [int]$First,
+        [int]$Last
+    )
+
+    $headings = @(Get-SectionHeading -Line $Section.Line)
+    $range = Get-HeadingRange -Heading $headings -First $First -Last $Last -Count @($Section.Line).Count
+    if ($range) {
+        if ($range.From.Index -eq $range.To.Index) { return Get-LauncherString 'ListPdf.Word.Shown.Heading' $range.From.Shown }
+        return Get-LauncherString 'ListPdf.Word.Shown.Headings' $range.From.Shown $range.To.Shown
+    }
+    if ($First -eq $Last) { return Get-LauncherString 'ListPdf.Word.Name.Paragraph' $First }
+    return Get-LauncherString 'ListPdf.Word.Shown.Paragraphs' "$First-$Last"
+}
+
+# One paragraph, named by the heading it is or stands under.
+function Format-ParagraphName {
+    param(
+        $Section,
+        [int]$Index
+    )
+
+    $above = @(Get-SectionHeading -Line $Section.Line | Where-Object { $_.Index -le $Index }) | Select-Object -Last 1
+    if (-not $above) { return Get-LauncherString 'ListPdf.Word.Name.Paragraph' $Index }
+    if ($above.Index -eq $Index) { return Get-LauncherString 'ListPdf.Word.Shown.Heading' $above.Shown }
+    return Get-LauncherString 'ListPdf.Word.Name.Under' $above.Shown ($Index - $above.Index)
+}
+
+# A section as it is offered: the name of its bookmark and what it holds.
+function Format-SectionOffer {
+    param(
+        $Section
+    )
+
+    $headings = @(Get-SectionHeading -Line $Section.Line)
+    if ($headings.Count -gt 1) {
+        $top = @($headings | Where-Object { $_.Depth -le $headings[0].Depth }) | Select-Object -Last 1
+        return Get-LauncherString 'ListPdf.Word.List.Headed' $Section.Name `
+            "$($headings[0].Shown) $(Format-ShortText -Text $headings[0].Text -Most 30)" "$($top.Shown) $(Format-ShortText -Text $top.Text -Most 30)"
+    }
+    if (@($Section.Line).Count -eq 1) { return Get-LauncherString 'ListPdf.Word.List.One' $Section.Name (Format-ShortText -Text $Section.Line[0].Text -Most 40) }
+
+    return Get-LauncherString 'ListPdf.Word.List.Plain' $Section.Name @($Section.Line).Count
 }
 
 # Numbers typed as 2,5-7: the numbers from 1 to -Count, or nothing for an answer
@@ -113,17 +259,23 @@ function Format-FieldChoice {
 
 function Format-SectionChoice {
     param(
-        $Section
+        $Section,
+
+        # The section of the template the choices are about.
+        $Place
     )
 
     $said = @()
     if ($Section) {
         foreach ($block in ($Section.Block | Sort-Object -Property First)) {
-            $range = if ($block.First -eq $block.Last) { "$($block.First)" } else { "$($block.First)-$($block.Last)" }
+            $range = Format-Range -Section $Place -First $block.First -Last $block.Last
             $said += if ($block.Source -eq 'Rows') { Get-LauncherString 'ListPdf.Word.Shown.Rows' $range }
             else { Get-LauncherString 'ListPdf.Word.Shown.Typed' $range }
         }
-        if (@($Section.Ask).Count -gt 0) { $said += Get-LauncherString 'ListPdf.Word.Shown.Asked' (@($Section.Ask) -join ', ') }
+        if (@($Section.Ask).Count -gt 0) {
+            $names = @($Section.Ask | ForEach-Object { Format-ParagraphName -Section $Place -Index $_ }) -join ', '
+            $said += Get-LauncherString 'ListPdf.Word.Shown.Asked' $names
+        }
     }
     if ($said.Count -eq 0) { return Get-LauncherString 'ListPdf.Word.Shown.Keep' }
 
@@ -302,8 +454,9 @@ function Edit-SectionChoice {
 
         Write-Host ''
         Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Section.Title' $Place.Name)) -ForegroundColor Cyan
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Lines.Legend')) -ForegroundColor DarkGray
         foreach ($line in $Place.Line) { Write-Host (Format-TemplateLine -Line $line) -ForegroundColor Gray }
-        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Section.Now' (Format-SectionChoice -Section $section)))
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Section.Now' (Format-SectionChoice -Section $section -Place $Place)))
 
         $option = @(
             (Get-LauncherString 'ListPdf.Word.Section.Rows')
@@ -412,6 +565,70 @@ function Get-LevelHeading {
     }
 }
 
+# Asks which paragraphs of a section show one item of the list: by their
+# headings, numbered as Word shows them, or by paragraph where there are none.
+# Returns their numbers, or nothing to go back.
+function Read-PatternParagraph {
+    param(
+        $Section
+    )
+
+    $count = @($Section.Line).Count
+    $headings = @(Get-SectionHeading -Line $Section.Line)
+    $proposal = Get-PatternRange -Section $Section
+    Write-Host ''
+
+    if ($headings.Count -gt 1) {
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.List.Outline' $Section.Name)) -ForegroundColor Cyan
+        $least = @($headings | ForEach-Object { $_.Depth } | Sort-Object)[0]
+        foreach ($heading in $headings) {
+            $indent = '  ' * ($heading.Depth - $least)
+            Write-Host ('      {0}{1}  {2}' -f $indent, $heading.Shown, (Format-ShortText -Text $heading.Text))
+        }
+
+        # The proposal, in the numbers of the headings.
+        $offered = ''
+        if ($proposal) {
+            $ends = @($proposal -split '-' | ForEach-Object { [int]$_ })
+            $range = Get-HeadingRange -Heading $headings -First $ends[0] -Last $ends[-1] -Count $count
+            if ($range) {
+                $offered = $range.From.Key
+                if ($range.To.Index -ne $range.From.Index) { $offered = "$($range.From.Key)-$($range.To.Key)" }
+            }
+        }
+
+        while ($true) {
+            Write-Host ''
+            $prompt = if ($offered) { Get-LauncherString 'ListPdf.Word.List.Headings' $offered }
+            else { Get-LauncherString 'ListPdf.Word.List.HeadingsNone' $headings[0].Key }
+            $answer = "$(Read-Host ('  ' + $prompt))".Trim()
+            if (-not $answer) { $answer = $offered }
+            if (-not $answer) { return }
+
+            $taken = ConvertFrom-HeadingRange -Text $answer -Heading $headings -Count $count
+            if ($taken) { return ($taken.First..$taken.Last) }
+            Clear-O365PendingInput
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.List.NoHeading' $answer)) -ForegroundColor Yellow
+        }
+    }
+
+    Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Lines.Legend')) -ForegroundColor DarkGray
+    foreach ($line in $Section.Line) { Write-Host (Format-TemplateLine -Line $line) -ForegroundColor Gray }
+    while ($true) {
+        Write-Host ''
+        $prompt = if ($proposal) { Get-LauncherString 'ListPdf.Word.List.Lines' $proposal }
+        else { Get-LauncherString 'ListPdf.Word.List.LinesNone' }
+        $answer = "$(Read-Host ('  ' + $prompt))".Trim()
+        if (-not $answer) { $answer = $proposal }
+        if (-not $answer) { return }
+
+        $numbers = @(ConvertFrom-NumberList -Text $answer -Count $count)
+        if ($numbers.Count -gt 0 -and $numbers[-1] - $numbers[0] -eq $numbers.Count - 1) { return $numbers }
+        Clear-O365PendingInput
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Block.Invalid' $count)) -ForegroundColor Yellow
+    }
+}
+
 # Asks where the rows of the list go, and then for each column where in them.
 # Changes the mapping; every column ends up placed, below its item, or left out
 # on purpose.
@@ -425,7 +642,7 @@ function Edit-ListPlacement {
     $sections = @($Place.Section)
     $back = $false
     while ($true) {
-        $option = @($sections | ForEach-Object { Get-LauncherString 'ListPdf.Word.List.Section' $_.Name @($_.Line).Count })
+        $option = @($sections | ForEach-Object { Format-SectionOffer -Section $_ })
         $option += Get-LauncherString 'ListPdf.Word.List.End'
 
         # The section with the most headings, or else one with repeated lines.
@@ -454,25 +671,7 @@ function Edit-ListPlacement {
         }
 
         $section = $sections[$picked]
-        Write-Host ''
-        foreach ($line in $section.Line) { Write-Host (Format-TemplateLine -Line $line) -ForegroundColor Gray }
-
-        $proposal = Get-PatternRange -Section $section
-        $count = @($section.Line).Count
-        $numbers = @()
-        while ($true) {
-            Write-Host ''
-            $prompt = if ($proposal) { Get-LauncherString 'ListPdf.Word.List.Lines' $proposal }
-            else { Get-LauncherString 'ListPdf.Word.List.LinesNone' }
-            $answer = "$(Read-Host ('  ' + $prompt))".Trim()
-            if (-not $answer) { $answer = $proposal }
-            if (-not $answer) { break }
-
-            $numbers = @(ConvertFrom-NumberList -Text $answer -Count $count)
-            if ($numbers.Count -gt 0 -and $numbers[-1] - $numbers[0] -eq $numbers.Count - 1) { break }
-            $numbers = @()
-            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Block.Invalid' $count)) -ForegroundColor Yellow
-        }
+        $numbers = @(Read-PatternParagraph -Section $section)
         if ($numbers.Count -gt 0) { break }
         $back = $true
     }
@@ -497,14 +696,24 @@ function Edit-ListPlacement {
         @($headings | Where-Object { $_.Index -gt $end })
     }
 
+    # Each is named by the heading it is, or by its place under one.
+    $named = @(Get-SectionHeading -Line $section.Line)
     $targets = [System.Collections.Generic.List[object]]::new()
     foreach ($line in $offered) {
         $parts = @($line.Part)
         if (-not $line.Text.Trim() -and $parts.Count -eq 1) { continue }
+        $above = @($named | Where-Object { $_.Index -le $line.Index }) | Select-Object -Last 1
 
         for ($part = 1; $part -le $parts.Count; $part++) {
-            $text = $parts[$part - 1] -replace '\r?\n', ' / '
-            $label = if ($parts.Count -eq 1) { Get-LauncherString 'ListPdf.Word.List.Target' $line.Index $line.Style $text }
+            $text = Format-ShortText -Text $parts[$part - 1] -Most 40
+            $label = if ($above -and $above.Index -eq $line.Index -and $parts.Count -eq 1) {
+                Get-LauncherString 'ListPdf.Word.List.Heading' $above.Shown $text
+            }
+            elseif ($above) {
+                if ($parts.Count -eq 1) { Get-LauncherString 'ListPdf.Word.List.Under' $above.Shown ($line.Index - $above.Index) $line.Style $text }
+                else { Get-LauncherString 'ListPdf.Word.List.UnderPart' $above.Shown ($line.Index - $above.Index) $line.Style $part $text }
+            }
+            elseif ($parts.Count -eq 1) { Get-LauncherString 'ListPdf.Word.List.Target' $line.Index $line.Style $text }
             else { Get-LauncherString 'ListPdf.Word.List.TargetPart' $line.Index $line.Style $part $text }
             $targets.Add([pscustomobject]@{ Line = $line.Index; Part = $part; Label = $label })
         }
@@ -577,18 +786,25 @@ function Edit-ListPlacement {
 function Format-ColumnChoice {
     param(
         $Mapping,
-        [string]$Name
+        [string]$Name,
+
+        # The sections of the template.
+        [object[]]$Section
     )
 
     $places = @(
         foreach ($field in ($Mapping.Field | Where-Object { $_.Source -eq 'Column' -and $_.Column -eq $Name })) {
             Get-LauncherString 'ListPdf.Word.Columns.Field' $field.Name
         }
-        foreach ($section in $Mapping.Section) {
-            foreach ($block in ($section.Block | Where-Object { $_.Source -eq 'Rows' })) {
+        foreach ($chosen in $Mapping.Section) {
+            $there = @($Section | Where-Object { $_.Name -eq $chosen.Name }) | Select-Object -First 1
+            foreach ($block in ($chosen.Block | Where-Object { $_.Source -eq 'Rows' })) {
                 $numbers = @($block.Line | Where-Object { @($_.Part | Where-Object { $_.Source -eq 'Column' -and $_.Column -eq $Name }).Count -gt 0 } |
                         ForEach-Object { $_.Index })
-                if ($numbers.Count -gt 0) { Get-LauncherString 'ListPdf.Word.Columns.Line' $section.Name ($numbers -join ', ') }
+                if ($numbers.Count -gt 0) {
+                    $names = @($numbers | ForEach-Object { Format-ParagraphName -Section $there -Index $_ }) -join ', '
+                    Get-LauncherString 'ListPdf.Word.Columns.Line' $chosen.Name $names
+                }
                 if ($block.LevelBy -eq $Name) { Get-LauncherString 'ListPdf.Word.Columns.Number' }
             }
         })
@@ -622,12 +838,12 @@ function Edit-ToolMapping {
         }
         for ($i = 0; $i -lt $sections.Count; $i++) {
             $now = @($Mapping.Section | Where-Object { $_.Name -eq $sections[$i].Name }) | Select-Object -First 1
-            Write-Host ('    {0,3}) {1}: {2}' -f ($fields.Count + $i + 1), (Get-LauncherString 'ListPdf.Word.Map.Section' $sections[$i].Name @($sections[$i].Line).Count), (Format-SectionChoice -Section $now))
+            Write-Host ('    {0,3}) {1}: {2}' -f ($fields.Count + $i + 1), (Get-LauncherString 'ListPdf.Word.Map.Section' $sections[$i].Name @($sections[$i].Line).Count), (Format-SectionChoice -Section $now -Place $sections[$i]))
         }
         Write-Host ''
         Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Columns.Title')) -ForegroundColor Cyan
         foreach ($there in $Column) {
-            Write-Host ('      ' + (Get-LauncherString 'ListPdf.Word.Columns.At' $there.Heading (Format-ColumnChoice -Mapping $Mapping -Name $there.Name)))
+            Write-Host ('      ' + (Get-LauncherString 'ListPdf.Word.Columns.At' $there.Heading (Format-ColumnChoice -Mapping $Mapping -Name $there.Name -Section $sections)))
         }
         Write-Host ''
         Write-Host ('      l) ' + (Get-LauncherString 'ListPdf.Word.Map.List'))
@@ -635,7 +851,7 @@ function Edit-ToolMapping {
         Write-Host ('      f) ' + (Get-LauncherString 'ListPdf.Word.Map.FileName' $Mapping.FileName))
 
         Write-Host ''
-        $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Map.Prompt')))".Trim()
+        $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Map.Prompt' $total)))".Trim()
         if (-not $answer) { return }
 
         if ($answer -eq 'l') {

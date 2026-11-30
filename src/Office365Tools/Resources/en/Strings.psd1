@@ -18,7 +18,7 @@
     'Language.Picker.Option1'                                  = '    1) English'
     'Language.Picker.Option2'                                  = '    2) Deutsch'
     'Language.Picker.Option3'                                  = '    3) Follow Windows'
-    'Language.Picker.Prompt'                                   = 'Number, or Enter to keep it'
+    'Language.Picker.Prompt'                                   = 'Number (1-3), or Enter to keep it'
 
     'Language.Follow'                                          = 'Follow Windows'
 
@@ -678,9 +678,9 @@
     'Word.Export.Wrote'                                        = 'Wrote ''{0}'': {1} row(s), {2} page(s), {3} verification error(s).'
     'Word.Pdf.Missing'                                         = 'Word could not be started, and filling a template needs it: {0}'
     'Word.Pdf.NotWritten'                                      = 'Word wrote no PDF to ''{0}''.'
-    'Word.Question.Line'                                       = '{0}, line {1}'
+    'Word.Question.Line'                                       = '{0}, paragraph {1}'
     'Word.Question.Parent'                                     = 'Title of item {0}, which has only sub-items in the list'
-    'Word.Question.Part'                                       = '{0}, line {1}, part {2}'
+    'Word.Question.Part'                                       = '{0}, part {1}'
     'Word.Warning.AtEnd'                                       = 'The template has no place for the rows, so these columns are at the end of the document: {0}'
     'Word.Warning.Below'                                       = 'These columns have no place in the template; their values are below each item: {0}'
     'Word.Warning.NoNumber'                                    = '{0} row(s) have no number in ''{1}''; they come after the numbered ones.'
@@ -699,4 +699,6 @@
     'Word.Link.Sharing'                                        = 'A sharing link (''Copy link'') cannot be opened. Open the template in the browser and copy the address from the address bar, or copy the path in the details of the file.'
     'Word.Link.Unknown'                                        = 'This is not the address of a Word template (.dotx or .docx): {0}'
     'Word.Template.NotWord'                                    = '''{0}'' is not a Word template (.dotx) or document (.docx).'
+    'Word.Question.Heading'                                    = '{0}, heading {1}'
+    'Word.Question.Under'                                      = '{0}, under {1}'
 }

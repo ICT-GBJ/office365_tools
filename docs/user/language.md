@@ -29,7 +29,7 @@ numbers and letters:
    Language: English        (L = change / ändern)
    ```
 
-3. After **Number [1]** type the letter **L** and press Enter.
+3. After **Number (1-3, Enter = 1)** type the letter **L** and press Enter.
 4. Type the number of the language you want (English, Deutsch or Follow Windows) and
    press Enter. If you only press Enter, everything stays as it is.
 5. The question appears again, now in the language you chose. Pick 1, 2 or 3 as usual.
