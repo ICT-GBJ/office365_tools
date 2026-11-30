@@ -39,6 +39,7 @@ function Export-SpoTemplateMapping {
     $document = [System.Xml.XmlDocument]::new()
     $null = $document.AppendChild($document.CreateXmlDeclaration('1.0', 'utf-8', $null))
 
+    $flag = { param([bool]$Value) if ($Value) { 'true' } else { '' } }
     $add = {
         param($Parent, [string]$Name, [System.Collections.IDictionary]$Attribute)
         $element = $document.CreateElement($Name)
@@ -47,9 +48,9 @@ function Export-SpoTemplateMapping {
         }
         $Parent.AppendChild($element)
     }
-    $flag = { param([bool]$Value) if ($Value) { 'true' } else { '' } }
 
-    $root = & $add $document 'TemplateMapping' ([ordered]@{ version = '1'; fileName = $what.FileName; dateFormat = $what.DateFormat })
+    $root = & $add $document 'TemplateMapping' ([ordered]@{ version = '1'; fileName = $what.FileName; dateFormat = $what.DateFormat; listAtEnd = (& $flag $what.ListAtEnd) })
+    foreach ($column in $what.LeftOut) { $null = & $add $root 'LeftOut' @{ column = $column } }
     foreach ($field in $what.Field) {
         $null = & $add $root 'Field' ([ordered]@{ name = $field.Name; source = $field.Source; column = $field.Column; confirm = (& $flag $field.Confirm) })
     }

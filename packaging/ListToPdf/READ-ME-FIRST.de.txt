@@ -76,10 +76,12 @@ Dafür braucht es Word auf deinem Computer.
     Titel (Registerkarte Entwicklertools) und Textmarken um Zeilen oder
     Tabellenzeilen (Einfügen, Textmarke).
   - Du fügst die Adresse der Vorlage ein. Die Adresse wird nicht gespeichert.
-  - Beim ersten Mal sagst du, was an welche Stelle kommt: eine Spalte, das
-    heutige Datum, eine Antwort von dir, oder Zeilen, die sich für jede Zeile
-    der Liste oder für erfasste Einträge wiederholen. Das wird auf deinem
-    Computer gespeichert und wieder angeboten.
+  - Beim ersten Mal wirst du gefragt, wohin die Zeilen der Liste sollen, und
+    dann für jede Spalte, wohin darin. Danach sagst du, was an die anderen
+    Stellen kommt. Das wird auf deinem Computer gespeichert und wieder
+    angeboten.
+  - Jeder Wert der Liste steht im Dokument, ausser du lässt seine Spalte weg,
+    und das fertige PDF wird nach jedem einzelnen durchsucht.
   - Danach beantwortest du, was jedes Mal gefragt wird. Enter behält, was
     angezeigt wird.
 

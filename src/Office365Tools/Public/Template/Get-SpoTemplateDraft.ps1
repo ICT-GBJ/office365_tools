@@ -25,7 +25,8 @@
     Items fetched per request when no view filters the list.
 .OUTPUTS
     PSCustomObject 'Office365Tools.TemplateDraft': Library, View, TemplatePath,
-    Mapping, Row, RichText, RowCount, Question, Entry and Warning.
+    Mapping, Row, Column, Header, RichText, RowCount, Question, Entry and
+    Warning.
 .EXAMPLE
     $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -TemplatePath $template -Mapping ./letter.xml
     $draft.Question | Format-Table Id, Label, Default, Value
@@ -104,6 +105,8 @@ function Get-SpoTemplateDraft {
         TemplatePath = $template.Path
         Mapping      = $wanted
         Row          = $rows
+        Column       = @($selection.Column)
+        Header       = $selection.Header
         RichText     = @($selection.RichText)
         RowCount     = $rows.Count
         Question     = @(Get-SpoWordQuestion -Template $template -Mapping $wanted -Row $rows -RichText $selection.RichText)

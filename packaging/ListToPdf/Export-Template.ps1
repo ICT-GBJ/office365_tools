@@ -351,6 +351,255 @@ function Edit-SectionChoice {
     }
 }
 
+# Whether the mapping says where the rows of the list go.
+function Test-ListPlaced {
+    param(
+        $Mapping
+    )
+
+    return [bool]($Mapping.ListAtEnd -or @($Mapping.Section | ForEach-Object { $_.Block } | Where-Object { $_.Source -eq 'Rows' }).Count -gt 0)
+}
+
+# The lines of a section that look like the pattern of one item, as first-last:
+# a template shows such lines with the same heading more than once, from the
+# first of them to the next heading of that level that stands alone. Nothing
+# when no heading is repeated.
+function Get-PatternRange {
+    param(
+        $Section
+    )
+
+    $lines = @($Section.Line)
+    $headings = @($lines | Where-Object { $null -ne $_.Level })
+    if ($headings.Count -eq 0) { $headings = @($lines | Where-Object { $_.Text.Trim() }) }
+    $depth = {
+        param($Line)
+        if ($null -ne $Line.Level) { return $Line.Level }
+        if ($null -ne $Line.ListLevel) { return $Line.ListLevel }
+        return 1
+    }
+
+    $repeated = @($headings | Group-Object -Property Text | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Group })
+    if ($repeated.Count -eq 0) {
+        if ($lines.Count -eq 1) { return '1' }
+        return ''
+    }
+
+    $numbers = @($repeated | ForEach-Object { $_.Index } | Sort-Object)
+    $top = @($repeated | ForEach-Object { & $depth $_ } | Sort-Object)[0]
+    $next = @($headings | Where-Object { $_.Index -gt $numbers[-1] -and (& $depth $_) -le $top }) | Select-Object -First 1
+    $last = if ($next) { $next.Index - 1 } else { $lines[-1].Index }
+
+    return "$($numbers[0])-$last"
+}
+
+# The heading lines of a block, the first of each level.
+function Get-LevelHeading {
+    param(
+        [object[]]$Line
+    )
+
+    $by = 'Level'
+    if (@($Line | Where-Object { $null -ne $_.Level }).Count -eq 0) { $by = 'ListLevel' }
+
+    $seen = @{}
+    foreach ($there in $Line) {
+        $level = $there.$by
+        if ($null -eq $level -or $seen.ContainsKey($level)) { continue }
+        $seen[$level] = $true
+        $there
+    }
+}
+
+# Asks where the rows of the list go, and then for each column where in them.
+# Changes the mapping; every column ends up placed, below its item, or left out
+# on purpose.
+function Edit-ListPlacement {
+    param(
+        $Mapping,
+        $Place,
+        [object[]]$Column
+    )
+
+    $sections = @($Place.Section)
+    $back = $false
+    while ($true) {
+        $option = @($sections | ForEach-Object { Get-LauncherString 'ListPdf.Word.List.Section' $_.Name @($_.Line).Count })
+        $option += Get-LauncherString 'ListPdf.Word.List.End'
+
+        # The section with the most headings, or else one with repeated lines.
+        $default = $sections.Count
+        $most = 0
+        for ($i = 0; $i -lt $sections.Count; $i++) {
+            $score = 1 + 10 * @($sections[$i].Line | Where-Object { $null -ne $_.Level }).Count
+            if (Get-PatternRange -Section $sections[$i]) { $score += 5 }
+            if ($score -gt $most) { $most = $score; $default = $i }
+        }
+
+        # After going back, Enter takes the end of the document, which always works.
+        if ($back) { $default = $sections.Count }
+        $picked = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.List.Question') -Option $option -Default $default
+        if ($picked -eq $sections.Count) {
+            $left = @(foreach ($there in $Column) {
+                    $answer = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.List.Column' $there.Heading) -Option @(
+                        (Get-LauncherString 'ListPdf.Word.List.AtEnd'), (Get-LauncherString 'ListPdf.Word.List.Out'))
+                    if ($answer -eq 1) { $there.Name }
+                })
+            $Mapping.LeftOut = $left
+            $Mapping.ListAtEnd = $true
+            foreach ($section in $Mapping.Section) { $section.Block = @($section.Block | Where-Object { $_.Source -ne 'Rows' }) }
+            $Mapping.Section = @($Mapping.Section | Where-Object { @($_.Block).Count -gt 0 -or @($_.Ask).Count -gt 0 })
+            return
+        }
+
+        $section = $sections[$picked]
+        Write-Host ''
+        foreach ($line in $section.Line) { Write-Host (Format-TemplateLine -Line $line) -ForegroundColor Gray }
+
+        $proposal = Get-PatternRange -Section $section
+        $count = @($section.Line).Count
+        $numbers = @()
+        while ($true) {
+            Write-Host ''
+            $prompt = if ($proposal) { Get-LauncherString 'ListPdf.Word.List.Lines' $proposal }
+            else { Get-LauncherString 'ListPdf.Word.List.LinesNone' }
+            $answer = "$(Read-Host ('  ' + $prompt))".Trim()
+            if (-not $answer) { $answer = $proposal }
+            if (-not $answer) { break }
+
+            $numbers = @(ConvertFrom-NumberList -Text $answer -Count $count)
+            if ($numbers.Count -gt 0 -and $numbers[-1] - $numbers[0] -eq $numbers.Count - 1) { break }
+            $numbers = @()
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Block.Invalid' $count)) -ForegroundColor Yellow
+        }
+        if ($numbers.Count -gt 0) { break }
+        $back = $true
+    }
+
+    $lines = @($section.Line | Where-Object { $_.Index -in $numbers })
+
+    $none = @(Get-LauncherString 'ListPdf.Word.Block.NoColumn') + @($Column.Heading)
+    $picked = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Block.LevelBy') -Option $none
+    $levelBy = if ($picked -gt 0) { $Column[$picked - 1].Name } else { '' }
+
+    $headings = @(Get-LevelHeading -Line $lines)
+
+    # The places a column can take. Where the pattern has headings, they are the
+    # lines of its first item, in their order, and the headings of the other
+    # levels; the rest of the pattern only repeats what the first item shows.
+    $offered = $lines
+    if ($headings.Count -gt 0) {
+        $by = if (@($lines | Where-Object { $null -ne $_.Level }).Count -gt 0) { 'Level' } else { 'ListLevel' }
+        $next = @($lines | Where-Object { $null -ne $_.$by -and $_.Index -gt $headings[0].Index }) | Select-Object -First 1
+        $end = if ($next) { $next.Index - 1 } else { $lines[-1].Index }
+        $offered = @($lines | Where-Object { $_.Index -le $end }) +
+        @($headings | Where-Object { $_.Index -gt $end })
+    }
+
+    $targets = [System.Collections.Generic.List[object]]::new()
+    foreach ($line in $offered) {
+        $parts = @($line.Part)
+        if (-not $line.Text.Trim() -and $parts.Count -eq 1) { continue }
+
+        for ($part = 1; $part -le $parts.Count; $part++) {
+            $text = $parts[$part - 1] -replace '\r?\n', ' / '
+            $label = if ($parts.Count -eq 1) { Get-LauncherString 'ListPdf.Word.List.Target' $line.Index $line.Style $text }
+            else { Get-LauncherString 'ListPdf.Word.List.TargetPart' $line.Index $line.Style $part $text }
+            $targets.Add([pscustomobject]@{ Line = $line.Index; Part = $part; Label = $label })
+        }
+    }
+
+    # "line|part" to the column that takes it.
+    $taken = @{}
+    $left = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($there in $Column) {
+        if ($there.Name -eq $levelBy) { continue }
+
+        $free = @($targets | Where-Object { -not $taken.ContainsKey("$($_.Line)|$($_.Part)") })
+        $option = @((Get-LauncherString 'ListPdf.Word.List.Below'), (Get-LauncherString 'ListPdf.Word.List.Out'))
+        $option += @($free | ForEach-Object { $_.Label })
+
+        # SharePoint's own title column is what a heading usually says.
+        $default = 0
+        if ($there.Name -in 'Title', 'LinkTitle' -and $headings.Count -gt 0) {
+            for ($i = 0; $i -lt $free.Count; $i++) {
+                if ($free[$i].Line -eq $headings[0].Index -and $free[$i].Part -eq 1) { $default = $i + 2 }
+            }
+        }
+
+        $picked = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.List.Column' $there.Heading) -Option $option -Default $default
+        if ($picked -eq 1) { $left.Add($there.Name) }
+        if ($picked -lt 2) { continue }
+
+        $target = $free[$picked - 2]
+        $taken["$($target.Line)|$($target.Part)"] = $there.Name
+
+        # A column that is the heading of one level is that of the others too.
+        if ($target.Part -eq 1 -and @($headings | Where-Object { $_.Index -eq $target.Line }).Count -gt 0) {
+            foreach ($heading in $headings) {
+                if (-not $taken.ContainsKey("$($heading.Index)|1")) { $taken["$($heading.Index)|1"] = $there.Name }
+            }
+        }
+    }
+
+    $mapped = @(foreach ($line in $lines) {
+            $parts = @($line.Part)
+            if (@(1..$parts.Count | Where-Object { $taken.ContainsKey("$($line.Index)|$_") }).Count -eq 0) { continue }
+            [pscustomobject]@{
+                Index = $line.Index
+                AsIs  = $false
+                # A part nothing was chosen for is left empty rather than
+                # showing the template's stand-in on every item.
+                Part  = @(foreach ($part in 1..$parts.Count) {
+                        $name = $taken["$($line.Index)|$part"]
+                        [pscustomobject]@{ Index = $part; Source = $(if ($name) { 'Column' } else { 'Empty' }); Column = "$name" }
+                    })
+            }
+        })
+
+    $block = [pscustomobject]@{
+        First = $numbers[0]; Last = $numbers[-1]; Source = 'Rows'; SortBy = @(); LevelBy = $levelBy; Level = @(); Line = $mapped
+    }
+    $now = @($Mapping.Section | Where-Object { $_.Name -eq $section.Name }) | Select-Object -First 1
+    if (-not $now) { $now = [pscustomobject]@{ Name = $section.Name; Fingerprint = $section.Fingerprint; Ask = @(); Block = @() } }
+    $now.Fingerprint = $section.Fingerprint
+    $now.Block = @($now.Block | Where-Object { $_.Last -lt $block.First -or $_.First -gt $block.Last }) + $block
+    $now.Ask = @($now.Ask | Where-Object { $_ -lt $block.First -or $_ -gt $block.Last })
+
+    $Mapping.Section = @($Mapping.Section | Where-Object { $_.Name -ne $section.Name }) + $now
+    $Mapping.LeftOut = $left.ToArray()
+    $Mapping.ListAtEnd = $false
+}
+
+# Where one column of the list ends up, in a few words.
+function Format-ColumnChoice {
+    param(
+        $Mapping,
+        [string]$Name
+    )
+
+    $places = @(
+        foreach ($field in ($Mapping.Field | Where-Object { $_.Source -eq 'Column' -and $_.Column -eq $Name })) {
+            Get-LauncherString 'ListPdf.Word.Columns.Field' $field.Name
+        }
+        foreach ($section in $Mapping.Section) {
+            foreach ($block in ($section.Block | Where-Object { $_.Source -eq 'Rows' })) {
+                $numbers = @($block.Line | Where-Object { @($_.Part | Where-Object { $_.Source -eq 'Column' -and $_.Column -eq $Name }).Count -gt 0 } |
+                        ForEach-Object { $_.Index })
+                if ($numbers.Count -gt 0) { Get-LauncherString 'ListPdf.Word.Columns.Line' $section.Name ($numbers -join ', ') }
+                if ($block.LevelBy -eq $Name) { Get-LauncherString 'ListPdf.Word.Columns.Number' }
+            }
+        })
+
+    if ($places.Count -gt 0) { return ($places -join '; ') }
+    if ($Name -in $Mapping.LeftOut) { return Get-LauncherString 'ListPdf.Word.Columns.Out' }
+    if (@($Mapping.Section | ForEach-Object { $_.Block } | Where-Object { $_.Source -eq 'Rows' }).Count -gt 0) {
+        return Get-LauncherString 'ListPdf.Word.Columns.Below'
+    }
+    return Get-LauncherString 'ListPdf.Word.Columns.End'
+}
+
 # The overview of the places, until Enter. Changes the mapping.
 function Edit-ToolMapping {
     param(
@@ -374,6 +623,13 @@ function Edit-ToolMapping {
             $now = @($Mapping.Section | Where-Object { $_.Name -eq $sections[$i].Name }) | Select-Object -First 1
             Write-Host ('    {0,3}) {1}: {2}' -f ($fields.Count + $i + 1), (Get-LauncherString 'ListPdf.Word.Map.Section' $sections[$i].Name @($sections[$i].Line).Count), (Format-SectionChoice -Section $now))
         }
+        Write-Host ''
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Columns.Title')) -ForegroundColor Cyan
+        foreach ($there in $Column) {
+            Write-Host ('      ' + (Get-LauncherString 'ListPdf.Word.Columns.At' $there.Heading (Format-ColumnChoice -Mapping $Mapping -Name $there.Name)))
+        }
+        Write-Host ''
+        Write-Host ('      l) ' + (Get-LauncherString 'ListPdf.Word.Map.List'))
         Write-Host ('      d) ' + (Get-LauncherString 'ListPdf.Word.Map.Date' $Mapping.DateFormat))
         Write-Host ('      f) ' + (Get-LauncherString 'ListPdf.Word.Map.FileName' $Mapping.FileName))
 
@@ -381,6 +637,10 @@ function Edit-ToolMapping {
         $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Map.Prompt')))".Trim()
         if (-not $answer) { return }
 
+        if ($answer -eq 'l') {
+            Edit-ListPlacement -Mapping $Mapping -Place $Place -Column $Column
+            continue
+        }
         if ($answer -eq 'd') {
             $typed = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Map.Date.Prompt')))".Trim()
             if ($typed) {
@@ -417,6 +677,7 @@ function Get-ToolMapping {
     )
 
     $mapping = $null
+    $change = $true
     if (Test-Path -LiteralPath $Path) {
         try { $mapping = Read-SpoTemplateMapping -Path $Path }
         catch { Write-Host ('  ' + $_.Exception.Message) -ForegroundColor Yellow }
@@ -428,7 +689,11 @@ function Get-ToolMapping {
             if ($NoPrompt) { return $mapping }
             Write-Host ''
             Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Saved.Found' $Path)) -ForegroundColor Gray
-            if (-not (Read-YesNo -Question (Get-LauncherString 'ListPdf.Word.Saved.Change'))) { return $mapping }
+            # Choices that give the list no place are not offered as they are.
+            if (Test-ListPlaced -Mapping $mapping) {
+                $change = Read-YesNo -Question (Get-LauncherString 'ListPdf.Word.Saved.Change')
+                if (-not $change) { return $mapping }
+            }
         }
         else {
             Write-Host ''
@@ -446,6 +711,13 @@ function Get-ToolMapping {
         $mapping = Get-SpoTemplateSuggestion -Place $Place -Column $Column
     }
 
+    # The list comes first: without a place for its rows there is little else to
+    # decide.
+    if (-not (Test-ListPlaced -Mapping $mapping)) {
+        Write-Host ''
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.List.Unplaced')) -ForegroundColor Yellow
+        Edit-ListPlacement -Mapping $mapping -Place $Place -Column $Column
+    }
     Edit-ToolMapping -Mapping $mapping -Place $Place -Column $Column
     $null = Export-SpoTemplateMapping -Mapping $mapping -Path $Path
     Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Saved.Written' $Path)) -ForegroundColor Gray
@@ -603,7 +875,17 @@ function Invoke-TemplateExport {
 
     $errors = @($export.Finding | Where-Object { $_.Severity -eq 'Error' })
     if ($errors.Count -gt 0) {
-        $lines = @($errors | Select-Object -First 8 | ForEach-Object { "$($_.Message)" })
+        # With the start of the value, so it can be looked up in the list.
+        $lines = @($errors | Select-Object -First 8 | ForEach-Object {
+                $about = ''
+                $detail = $_.PSObject.Properties['Detail']
+                if ($detail -and $detail.Value -and $detail.Value.PSObject.Properties['Value']) {
+                    $value = "$($detail.Value.Value)"
+                    if ($value.Length -gt 60) { $value = $value.Substring(0, 60) + '...' }
+                    $about = "  [$value]"
+                }
+                "$($_.Message)$about"
+            })
         if ($errors.Count -gt 8) { $lines += (Get-LauncherString 'ListPdf.Run.Unverified.More' ($errors.Count - 8)) }
         $lines += ''
         $lines += (Get-LauncherString 'ListPdf.Run.Unverified.File' $export.Path)

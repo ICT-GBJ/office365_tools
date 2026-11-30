@@ -147,6 +147,14 @@ Describe 'The text of a cell, in a document' {
         }
     }
 
+    It 'keeps the description of a picture, which is part of what the cell says' {
+        InModuleScope Office365Tools {
+            $paragraphs = @(ConvertTo-SpoWordText -Value '<p>Plan: <img src="https://example.org/p.png" alt="floor &amp; plan"></p>' -Html)
+
+            @($paragraphs[0].Piece.Text) -join '' | Should -Be 'Plan: floor & plan'
+        }
+    }
+
     It 'makes a paragraph of every line of plain text, and none of nothing' {
         InModuleScope Office365Tools {
             @(ConvertTo-SpoWordText -Value "one`n`ntwo" | ForEach-Object { $_.Piece.Text }) | Should -Be @('one', 'two')
@@ -374,6 +382,113 @@ Describe 'Writing the list into the template' {
     }
 }
 
+Describe 'Everything the list holds is in the document' {
+
+    BeforeAll {
+        # Every value of every row, as a person would look for it.
+        $script:Held = @{
+            Title   = 'Last', 'Invoice', 'Party'
+            Notes   = 'after two', 'All good', 'Second', 'open'
+            Outcome = , 'Paid'
+            Ref     = 'r10', 'r31', 'r2'
+            Owner   = 'Alex Example', 'Pat Example'
+            Day     = , '19.11.2026'
+        }
+    }
+
+    BeforeEach {
+        Get-TestList
+        $global:WordRows = $script:Rows
+        $global:WordCell = $null
+        Mock -ModuleName Office365Tools Convert-SpoWordToPdf { Set-Content -LiteralPath $PdfPath -Value 'pdf' }
+        Mock -ModuleName Office365Tools Test-SpoPdfContent { $global:WordCell = $Cell }
+        Mock -ModuleName Office365Tools ConvertFrom-SpoPdfText { [pscustomobject]@{ PageCount = 1 } }
+
+        function Export-Held {
+            param($Mapping)
+            $draft = Get-SpoTemplateDraft -Library Duties -TemplatePath $script:Template -Mapping $Mapping
+            Export-SpoTemplateDocument -Draft $draft -Path (Join-Path $script:Folder "held-$([guid]::NewGuid().ToString('N')).pdf") -KeepDocument
+        }
+    }
+
+    AfterAll {
+        Remove-Variable -Name WordCell -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It 'holds every value of every row when <What>' -ForEach @(
+        @{ What = 'the mapping places nothing'; Places = @() }
+        @{ What = 'only the title has a place'; Places = @('Title') }
+        @{ What = 'most columns have a place'; Places = @('Title', 'Notes', 'Ref', 'Owner') }
+    ) {
+        $mapping = @{ DateFormat = 'dd.MM.yyyy' }
+        if ($Places.Count -gt 0) {
+            $body = (Get-SpoTemplatePlace -Path $script:Template).Section | Where-Object Name -EQ 'Body'
+            $at = @{ Title = 6, 1; Notes = 7, 1; Ref = 9, 1; Owner = 9, 2 }
+            $lines = foreach ($line in ($Places | ForEach-Object { $at[$_][0] } | Sort-Object -Unique)) {
+                @{
+                    Index = $line
+                    Part  = @($Places | Where-Object { $at[$_][0] -eq $line } | ForEach-Object { @{ Index = $at[$_][1]; Source = 'Column'; Column = $_ } })
+                }
+            }
+            $mapping.Section = @(@{ Name = 'Body'; Fingerprint = $body.Fingerprint; Block = @(@{ First = 6; Last = 9; Source = 'Rows'; Line = @($lines) }) })
+        }
+
+        $result = Export-Held -Mapping $mapping
+
+        $text = @(Get-TestWordParagraph -Path $result.DocumentPath) -join "`n"
+        foreach ($column in $script:Held.Keys) {
+            foreach ($value in $script:Held[$column]) {
+                $text.Contains($value) | Should -BeTrue -Because "'$value' of the column $column is in the list"
+                # The PDF is searched for it too, whoever wrote it there.
+                @($global:WordCell.Text) -like "*$value*" | Should -Not -BeNullOrEmpty -Because "'$value' has to be checked"
+            }
+        }
+        foreach ($number in '2', '3.1', '10') {
+            $text | Should -Match "Item no\.: $([regex]::Escape($number))"
+        }
+    }
+
+    It 'puts a column without a place below its own item, under the column''s name' {
+        $body = (Get-SpoTemplatePlace -Path $script:Template).Section | Where-Object Name -EQ 'Body'
+        $mapping = @{ DateFormat = 'dd.MM.yyyy'; Section = @(@{
+                    Name = 'Body'; Fingerprint = $body.Fingerprint
+                    Block = @(@{ First = 6; Last = 9; Source = 'Rows'; SortBy = @('Nr'); Line = @(@{ Index = 6; Part = @(@{ Index = 1; Source = 'Column'; Column = 'Title' }) }) })
+                })
+            LeftOut = @('Notes', 'Outcome', 'Owner', 'Day')
+        }
+
+        $result = Export-Held -Mapping $mapping
+
+        $lines = @(Get-TestWordParagraph -Path $result.DocumentPath)
+        $from = [array]::IndexOf($lines, 'Head1|Party')
+        $lines[$from..($from + 5)] | Should -Be @(
+            'Head1|Party', 'Note|Item no.: 2', 'Note|Ref: r2'
+            'Head1|Invoice', 'Note|Item no.: 3.1', 'Note|Ref: r31')
+        $result.Warning -join ' ' | Should -BeLike "*Item no., Ref*"
+    }
+
+    It 'neither writes nor looks for a column that was left out' {
+        $result = Export-Held -Mapping @{ LeftOut = @('Ref', 'Owner') }
+
+        $text = @(Get-TestWordParagraph -Path $result.DocumentPath) -join "`n"
+        $text | Should -Not -Match 'r31|Alex Example'
+        $text | Should -Match 'Invoice'
+        @($global:WordCell | Where-Object { $_.Column -in 'Ref', 'Owner' }) | Should -BeNullOrEmpty
+    }
+
+    It 'reports a value of the list that is not in the PDF' {
+        Mock -ModuleName Office365Tools Test-SpoPdfContent {
+            @($Cell | Where-Object { $_.Text -eq 'Invoice' }) | Select-Object -First 1 | ForEach-Object {
+                [pscustomobject]@{ Severity = 'Error'; RuleId = 'Pdf.MissingValue'; Message = "missing $($_.Column)" }
+            }
+        }
+
+        $result = Export-Held -Mapping @{}
+
+        $result.Verified | Should -BeFalse
+    }
+}
+
 Describe 'The name of the document' {
 
     It 'fills the pattern, and keeps out what a file name cannot hold' {
@@ -521,10 +636,15 @@ Describe 'A filled template through the real Word' {
             Template = $script:Template; Mapping = (Get-TestMapping); Rows = $script:Rows; Pdf = $pdf; Folder = $script:Folder
         } {
             param($Template, $Mapping, $Rows, $Pdf, $Folder)
-            $written = Write-SpoWordDocument -Template (Read-SpoWordTemplate -Path $Template) -Mapping (ConvertTo-SpoTemplateMapping $Mapping) `
-                -Row $Rows -RichText 'Notes' -Answer @{ 'Field|Place' = 'Bern' } -Path (Join-Path $Folder 'real.docx')
+            $columns = 'Nr', 'Title', 'Notes', 'Outcome', 'Ref', 'Owner', 'Day'
+            $wanted = ConvertTo-SpoTemplateMapping $Mapping
+            # Without a place of their own for Outcome and Day: below the items.
+            $wanted.Section[1].Block[0].Line = @($wanted.Section[1].Block[0].Line | Where-Object { $_.Index -ne 8 })
+            $written = Write-SpoWordDocument -Template (Read-SpoWordTemplate -Path $Template) -Mapping $wanted `
+                -Row $Rows -RichText 'Notes' -Column $columns -Answer @{ 'Field|Place' = 'Bern' } -Path (Join-Path $Folder 'real.docx')
             Convert-SpoWordToPdf -DocumentPath $written.Path -PdfPath $Pdf
-            Test-SpoPdfContent -Path $Pdf -Cell $written.Cell -AllowHyphenation -NoExternalReader
+            $cells = @(Get-SpoWordExpectedCell -Row $Rows -Column $columns -RichText 'Notes' -DateFormat $wanted.DateFormat) + @($written.Cell)
+            Test-SpoPdfContent -Path $Pdf -Cell $cells -AllowHyphenation -NoExternalReader
         }
 
         @($findings | Where-Object Severity -EQ 'Error') | Should -BeNullOrEmpty

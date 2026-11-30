@@ -130,17 +130,21 @@ Vorlage markiert:
    Browsers, die Adresse der Datei oder einen Pfad auf deinem Computer. Ein
    Freigabelink (*Link kopieren*) lässt sich nicht öffnen. Die Adresse wird nicht
    gespeichert.
-2. Beim ersten Mal listet das Tool die Stellen der Vorlage mit einem Vorschlag
-   auf: Ein Feld, das wie eine Spalte heisst, erhält diese Spalte, nach jedem
-   anderen Feld wird gefragt. Tippe die Nummer einer Stelle, um sie zu ändern,
-   und Enter, wenn du fertig bist.
-3. Bei einem Abschnitt sagst du, welche Zeilen zusammengehören und sich
-   wiederholen, und was jeder ihrer Teile erhält. Ein Teil ist, was ein
-   Tabulator trennt, oder eine Zelle einer Tabellenzeile. Zeilen, die du
-   weglässt, dienen nur als Muster; leere Zeilen werden mit dem Block
-   wiederholt. Eine Spalte mit Nummern wie 4 und 4.1 bestimmt die
-   Überschriftenebene, und ein Punkt, der nur Unterpunkte hat, erhält eine
-   Überschrift, nach deren Titel gefragt wird.
+2. Beim ersten Mal fragt das Tool, **wohin die Zeilen der Liste sollen**: in
+   welchen Abschnitt oder an das Ende des Dokuments. Dann, welche Zeilen des
+   Abschnitts einen Punkt zeigen (es schlägt sie vor, wenn die Vorlage einen Punkt
+   mehrmals zeigt), welche Spalte Nummern wie 4 und 4.1 enthält, und für **jede
+   Spalte**, wohin sie kommt: in eine dieser Zeilen, unter jeden Punkt mit ihrem
+   Namen (Enter) oder nirgends. Deine Vorlage musst du dafür nicht ändern: Die
+   Textmarken darin sind die Abschnitte.
+3. Danach listet es die Stellen der Vorlage und wo jede Spalte landet. Ein Feld,
+   das wie eine Spalte heisst, erhält diese Spalte; nach jedem anderen Feld wird
+   gefragt. Tippe die Nummer einer Stelle, um sie zu ändern, `l`, um neu zu
+   wählen, wohin die Liste kommt, und Enter, wenn du fertig bist. Bei anderen
+   Abschnitten sagst du, welche Zeilen sich wiederholen und was jeder ihrer Teile
+   erhält (ein Teil ist, was ein Tabulator trennt, oder eine Zelle einer
+   Tabellenzeile), oder nach welchen Zeilen gefragt wird. Ein Punkt, der nur
+   Unterpunkte hat, erhält eine Überschrift, nach deren Titel gefragt wird.
 4. Deine Zuordnung wird für diese Vorlage und Liste gespeichert und beim nächsten
    Mal angeboten.
 5. Beantworte die Fragen zum Lauf; Enter behält, was angezeigt wird. Bei
@@ -152,10 +156,16 @@ kannst jemandem eine Kopie geben. Darin stehen die Spalten deiner Liste, behalte
 die Dateien also bei deinen eigenen. Ändern sich Vorlage oder Ansicht, sagt das
 Tool, was nicht mehr passt, und fragt erneut danach.
 
+**Nichts aus der Liste geht verloren.** Jeder Wert jeder Spalte der Ansicht
+steht im Dokument, ausser du hast die Spalte weggelassen: Eine Spalte ohne
+eigene Stelle steht unter ihrem Punkt, und das Tool nennt sie. Danach wird das
+fertige PDF nach jedem Wert durchsucht, wie er in der Liste steht. Fehlt einer,
+sagt das Tool welcher und rät, dich nicht auf die Datei zu verlassen.
+
 Angeboten werden die Spalten der Ansicht. Die Vorlage bestimmt Gestaltung und
 Nummerierung; nummeriert Word eine Überschrift anders als die Liste, sagt das
-Tool es. Links in Rich-Text werden zu reinem Text, Bilder werden weggelassen.
-Das fertige PDF wird zurückgelesen und jeder Text darin gesucht.
+Tool es. Links in Rich-Text werden zu reinem Text, ein Bild wird zu seiner
+Beschreibung.
 
 ## Die Upload-Prüfung (Doppelklick)
 

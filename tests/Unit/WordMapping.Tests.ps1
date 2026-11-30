@@ -30,6 +30,8 @@ BeforeAll {
         @{
             FileName   = '{template} {Day}'
             DateFormat = 'dd.MM.yyyy'
+            LeftOut    = @('Hidden', 'Other')
+            ListAtEnd  = $true
             Field      = @(
                 @{ Name = 'Readers'; Source = 'Ask' }
                 @{ Name = 'Day'; Source = 'Column'; Column = 'Day_x0020_1'; Confirm = $true }

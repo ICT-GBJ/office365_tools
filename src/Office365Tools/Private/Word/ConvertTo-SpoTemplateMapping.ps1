@@ -11,6 +11,10 @@
       FileName    pattern for the name of the file: {template}, {today},
                   {today:format} and {name of a field}
       DateFormat  how dates are written
+      LeftOut     columns of the list that are not to be in the document. Every
+                  other column is: where the mapping places it, or else below
+                  its row
+      ListAtEnd   the rows are meant to go at the end of the document
       Field       Name, Source (Keep, Ask, Column, Today), Column, Confirm
       Section     Name, Fingerprint, Ask (numbers of lines to ask for), Block
         Block     First, Last, Source (Rows, Typed), SortBy, LevelBy,
@@ -105,6 +109,8 @@ function ConvertTo-SpoTemplateMapping {
         PSTypeName = 'Office365Tools.TemplateMapping'
         FileName   = $(if ($fileName) { $fileName } else { '{template} {today:yyyy-MM-dd}' })
         DateFormat = $(if ($dateFormat) { $dateFormat } else { [cultureinfo]::CurrentCulture.DateTimeFormat.ShortDatePattern })
+        LeftOut    = @(& $many $InputObject 'LeftOut' | ForEach-Object { "$_" } | Where-Object { $_ })
+        ListAtEnd  = [bool](& $get $InputObject 'ListAtEnd')
         Field      = $fields
         Section    = $sections
     }

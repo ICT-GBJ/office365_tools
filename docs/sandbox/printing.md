@@ -321,6 +321,12 @@ The document is written as XML into a copy of the template, so Word is needed
 only to make the PDF. `Test-SpoTemplateMapping` says what of a kept mapping no
 longer fits. A mapping names your list's columns: keep it out of any repository.
 
+Every value of every column of the view ends up in the document. A column the
+mapping places nowhere is written below its row, or at the end of the document
+when no block takes the rows, and the export warns of it; `LeftOut` in a mapping
+names the columns that are not wanted. The PDF is searched for every value as the
+list holds it, so one that got lost on the way is an error.
+
 A block's lines are the patterns of its output, so the template does the layout.
 With `LevelBy` naming a column of numbers such as `4` and `4.1`, heading styles
 (or the levels of a numbered list) choose the lines each row is written with; a

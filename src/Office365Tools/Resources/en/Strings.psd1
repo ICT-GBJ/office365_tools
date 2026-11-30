@@ -681,6 +681,8 @@
     'Word.Question.Line'                                       = '{0}, line {1}'
     'Word.Question.Parent'                                     = 'Title of item {0}, which has only sub-items in the list'
     'Word.Question.Part'                                       = '{0}, line {1}, part {2}'
+    'Word.Warning.AtEnd'                                       = 'The template has no place for the rows, so these columns are at the end of the document: {0}'
+    'Word.Warning.Below'                                       = 'These columns have no place in the template; their values are below each item: {0}'
     'Word.Warning.NoNumber'                                    = '{0} row(s) have no number in ''{1}''; they come after the numbered ones.'
     'Word.Warning.Numbering'                                   = 'The list numbers an item {0}, which the document numbers {1}.'
     'Word.Mapping.ColumnGone'                                  = 'The view has no column ''{0}'', which ''{1}'' uses.'

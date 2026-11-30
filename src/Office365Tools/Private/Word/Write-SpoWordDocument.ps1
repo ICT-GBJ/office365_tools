@@ -9,6 +9,11 @@
     Whatever the mapping does not name, and whatever has no value, keeps the
     template's text.
 
+    No column of the list is dropped. A column named by -Column that the mapping
+    neither places nor leaves out is written below its row, under its heading, in
+    the block that takes the most columns; without a block for the rows, they are
+    all written at the end of the document.
+
     The styles of the template do the layout and the numbering. Word is not
     needed: the result is a .docx written as XML.
 .PARAMETER Template
@@ -24,11 +29,18 @@
 .PARAMETER Entry
     For a typed block, by 'section|first line': one hashtable for each entry,
     from 'line.part' to text.
+.PARAMETER Column
+    The columns of the view, each of which is to be in the document unless the
+    mapping leaves it out.
+.PARAMETER Header
+    Column name to heading.
 .PARAMETER Path
     The .docx to write.
 .OUTPUTS
-    PSCustomObject with Path, Cell (every text written, for checking the PDF)
-    and Numbering (rows Word numbers otherwise than the list).
+    PSCustomObject with Path, Cell (every text written, for checking the PDF),
+    Numbering (rows Word numbers otherwise than the list), Appended (headings of
+    the columns written below the rows or at the end), AtEnd, and Replaced
+    (columns whose value a person replaced in a field, shown nowhere else).
 .EXAMPLE
     Write-SpoWordDocument -Template (Read-SpoWordTemplate $file) -Mapping $mapping -Row $rows -Path $docx
 #>
@@ -55,6 +67,12 @@ function Write-SpoWordDocument {
         [Parameter()]
         [hashtable]$Entry = @{},
 
+        [Parameter()]
+        [string[]]$Column = @(),
+
+        [Parameter()]
+        [hashtable]$Header = @{},
+
         [Parameter(Mandatory)]
         [string]$Path
     )
@@ -77,6 +95,40 @@ function Write-SpoWordDocument {
     }
 
     $headings = [System.Collections.Generic.List[object]]::new()
+
+    # What the mapping gives no place is written below the rows, so nothing the
+    # list holds is lost.
+    $place = Get-SpoWordPlacement -Template $Template -Mapping $Mapping -Column $Column -Answer $Answer -Row $Row -RichText $RichText
+    $appended = [System.Collections.Generic.List[string]]::new()
+    $named = $Header
+    # The values of a row in the columns without a place, as labelled paragraphs.
+    $rest = {
+        param($Record, [int]$Position, $Pattern)
+
+        foreach ($name in $place.Unplaced) {
+            $property = $Record.PSObject.Properties[$name]
+            if (-not $property) { continue }
+            $html = $name -in $RichText
+            $text = ConvertTo-SpoCellText -Value $property.Value -DateFormat $Mapping.DateFormat -Html:$html
+            if (-not "$text".Trim()) { continue }
+
+            $heading = if ($named[$name]) { $named[$name] } else { $name }
+            if (-not $appended.Contains($heading)) { $appended.Add($heading) }
+            $paragraphs = @(if ($html) { ConvertTo-SpoWordText -Value $property.Value -Html })
+            $label = [pscustomobject]@{ Text = "$($heading): "; Bold = $true }
+
+            if ($paragraphs.Count -eq 0) {
+                New-SpoWordRestParagraph -Pattern $Pattern -Document $Template.Part['word/document.xml'] -Piece $label, ([pscustomobject]@{ Text = $text })
+            }
+            else {
+                for ($at = 0; $at -lt $paragraphs.Count; $at++) {
+                    $pieces = @(if ($at -eq 0) { $label }) + @($paragraphs[$at].Piece)
+                    New-SpoWordRestParagraph -Pattern $Pattern -Document $Template.Part['word/document.xml'] -Piece $pieces
+                }
+            }
+            & $note $Position $name $text
+        }
+    }
 
     foreach ($section in $Mapping.Section) {
         $there = @($Template.Section | Where-Object { $_.Name -eq $section.Name })[0]
@@ -223,11 +275,47 @@ function Write-SpoWordDocument {
                             $headings.Add([pscustomobject]@{ Node = $nodes[0]; Number = $planned.Number; Block = "$($section.Name)|$($block.First)"; Segments = $segments; Line = $there.Line })
                         }
                     }
+
+                    if ($null -eq $planned.Row -or "$($section.Name)|$($block.First)" -ne $place.Block) { continue }
+                    if ($pattern[0].Kind -eq 'Row') {
+                        # A row of a table takes the rest in its last cell.
+                        $into = @($written | Select-Object -Last 1)[0]
+                        $cell = @($into.SelectNodes('w:tc | w:sdt/w:sdtContent/w:tc', $Template.Namespace))[-1]
+                        foreach ($node in (& $rest $planned.Row $planned.Position $cell.SelectSingleNode('w:p', $Template.Namespace))) {
+                            [void]$cell.AppendChild($node)
+                        }
+                    }
+                    else {
+                        # A paragraph like the block's plain text. Never a heading
+                        # or a numbered line, which would be counted as one.
+                        $plain = $pattern | Where-Object { $null -eq $_.Level -and $null -eq $_.ListLevel } | Select-Object -First 1
+                        foreach ($node in (& $rest $planned.Row $planned.Position $(if ($plain) { $plain.Node }))) {
+                            [void]$anchor.ParentNode.InsertBefore($node, $anchor)
+                            $written.Add($node)
+                        }
+                    }
                 }
             }
 
             foreach ($line in $pattern) {
                 Remove-SpoWordLine -Node $line.Node -First $(if ($written.Count) { $written[0] }) -Last $(if ($written.Count) { $written[$written.Count - 1] })
+            }
+        }
+    }
+
+    # -- Rows without a block: at the end ----------------------------------------
+    if (-not $place.Block -and $place.Unplaced.Count -gt 0) {
+        $document = $Template.Part['word/document.xml']
+        $body = $document.SelectSingleNode('/w:document/w:body', $Template.Namespace)
+        $last = $body.SelectSingleNode('w:sectPr', $Template.Namespace)
+        $position = 0
+        foreach ($record in $Row) {
+            $position++
+            $nodes = @(& $rest $record $position $null)
+            if ($nodes.Count -eq 0) { continue }
+            foreach ($node in @(New-SpoWordRestParagraph -Document $document) + $nodes) {
+                if ($last) { [void]$body.InsertBefore($node, $last) }
+                else { [void]$body.AppendChild($node) }
             }
         }
     }
@@ -264,6 +352,9 @@ function Write-SpoWordDocument {
         Path      = $full
         Cell      = $cells.ToArray()
         Numbering = $numbering
+        Appended  = $appended.ToArray()
+        AtEnd     = -not $place.Block
+        Replaced  = $place.Replaced
     }
 }
 
@@ -287,6 +378,31 @@ function Copy-SpoWordLine {
     }
 
     return $copy
+}
+
+# A paragraph for a value that has no place: like the pattern when there is one,
+# and a plain one otherwise. Without pieces it is empty.
+function New-SpoWordRestParagraph {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([System.Xml.XmlElement])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Xml.XmlDocument]$Document,
+
+        [Parameter()]
+        [AllowNull()]
+        $Pattern,
+
+        [Parameter()]
+        [AllowEmptyCollection()]
+        [object[]]$Piece = @()
+    )
+
+    if (-not $PSCmdlet.ShouldProcess('paragraph')) { return }
+
+    $node = if ($Pattern) { Copy-SpoWordLine -Node $Pattern } else { $Document.CreateElement('w', 'p', $script:SpoWordNamespace) }
+    Edit-SpoWordContent -Node $node -Piece $Piece
+    return $node
 }
 
 # Takes a pattern line out. Bookmarks it holds move to what was written in its

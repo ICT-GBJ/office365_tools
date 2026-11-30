@@ -72,6 +72,8 @@ function Read-SpoTemplateMapping {
         ConvertTo-SpoTemplateMapping -InputObject @{
             FileName   = $root.GetAttribute('fileName')
             DateFormat = $root.GetAttribute('dateFormat')
+            LeftOut    = @(foreach ($column in $root.SelectNodes('LeftOut')) { $column.GetAttribute('column') })
+            ListAtEnd  = & $true_ $root 'listAtEnd'
             Field      = $fields
             Section    = $sections
         }

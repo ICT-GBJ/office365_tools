@@ -120,15 +120,20 @@ marks:
 1. Choose the Word template and paste its address: the address bar of the
    browser, the file's own address, or a path on your computer. A *Copy link*
    sharing link cannot be opened. The address is not saved.
-2. The first time, the tool lists the places of the template with a proposal for
-   each: a field named like a column takes that column, every other field is
-   asked for. Type the number of a place to change it, and press Enter when done.
-3. For a section, say which lines belong together and repeat, and what each of
-   their parts takes. A part is what a tab stop separates, or a cell of a table
-   row. Lines you leave out are only patterns; empty lines are repeated with the
-   block. A column of numbers such as 4 and 4.1 chooses the heading level, and
-   an item that only has sub-items is given a heading whose title you are asked
-   for.
+2. The first time, the tool asks **where the rows of the list go**: into which
+   section, or to the end of the document. Then which lines of the section show
+   one item (it proposes them when the template shows an item more than once),
+   which column holds numbers such as 4 and 4.1, and for **each column** where it
+   goes: into one of those lines, below each item under its name (Enter), or
+   nowhere. You do not have to change your template for this: its bookmarks are
+   the sections.
+3. Then it lists the places of the template and where each column ends up. A
+   field named like a column takes that column; every other field is asked for.
+   Type the number of a place to change it, `l` to choose again where the list
+   goes, and press Enter when done. For other sections, say which lines repeat
+   and what each of their parts takes (a part is what a tab stop separates, or a
+   cell of a table row), or which lines to ask about. An item that only has
+   sub-items is given a heading whose title you are asked for.
 4. Your choices are saved for this template and list and offered the next time.
 5. Answer the questions of the run; Enter keeps what is shown. For entries you
    type, leave the first part empty to stop.
@@ -139,10 +144,16 @@ colleague can be given a copy. They name your list's columns, so keep them with
 your own files. When the template or the view changes, the tool says what no
 longer fits and asks for it again.
 
+**Nothing of the list gets lost.** Every value of every column of the view is
+in the document, unless you chose to leave the column out: a column without a
+place of its own is written below its item, and the tool names it. The finished
+PDF is then searched for every value, taken from the list itself. If one is
+missing, the tool says which and tells you not to rely on the file.
+
 The columns offered are those of the view. The template decides the layout and
 the numbering; where Word numbers a heading otherwise than the list, the tool
-says so. Links in rich text become plain text and pictures are left out. The
-finished PDF is read back and every text looked for.
+says so. Links in rich text become plain text, and a picture becomes its
+description.
 
 ## The Upload checker (double-click)
 

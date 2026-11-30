@@ -59,14 +59,18 @@ BeforeAll {
         $global:LASTEXITCODE
     }
 
-    # What sets up the section 'Overview' to repeat its lines 2 and 3 for the
-    # rows, by title and number, and leaves the field 'Readers' alone. Fields are
-    # places 1 to 5, the sections 6 to 9; the column 'Item no.' is the first.
+    # The first questions of a new template: where the list goes. Here into the
+    # section 'Overview' (the first), lines 2 and 3, with the levels from 'Item
+    # no.' (the first column); Enter puts the title on the headings and the other
+    # columns below each item. Then the field 'Readers' is left alone.
     $script:SetUp = @(
-        '6', '1', '2-3', '4', '4', '2', '', ''
+        '1', '2-3', '2', '', '', ''
         '1', '1'
         ''
     )
+    # The list at the end of the document, with every column, and then the
+    # overview: what comes first in the tests that are about something else.
+    $script:AtEnd = '5', '', '', '', ''
 }
 
 AfterAll {
@@ -116,8 +120,10 @@ Describe 'The tool, filling a Word template' {
 
         $global:ToolWordAnswers.Count | Should -Be 0
         $said = $global:ToolWordSaid -join "`n"
-        $said | Should -BeLike '*1) Field "Readers": ask each time*2) Field "Day": column "Day"*6) Section "Overview" (4 lines): as the template has it*'
-        $said | Should -BeLike '*6) Section "Overview" (4 lines): lines 2-3 for each row*'
+        # The list is asked about before anything else.
+        $said | Should -BeLike '*say where the list goes*Where does the column "Subject" go?*The places of the template*'
+        $said | Should -BeLike '*1) Field "Readers": ask each time*2) Field "Day": column "Day"*6) Section "Overview" (4 lines): lines 2-3 for each row*'
+        $said | Should -BeLike '*"Item no.": numbers the headings*"Subject": section "Overview", line 2, 3*"Notes": below each item*'
 
         $kept = Read-SpoTemplateMapping -Path $script:Mapping
         $kept.Section[0].Block[0].LevelBy | Should -Be 'Nr'
@@ -126,6 +132,9 @@ Describe 'The tool, filling a Word template' {
 
         $lines = @(Get-TestWordParagraph -Path (Join-Path $script:Folder 'out/kept.docx'))
         $lines | Should -Contain '|In Bern'
+        # What has no line of its own is below its item.
+        $lines | Should -Contain '|Notes: paid'
+        $lines | Should -Contain '|Notes: open'
         @($lines | Where-Object { $_ -like 'List*' }) | Should -Be @('List1|Opening', 'List1|Party', 'List1|Finance', 'List2|Invoice', 'List1|Closing')
         @(Get-ChildItem -LiteralPath (Join-Path $script:Folder 'out') -Filter 'Letter *.pdf').Count | Should -Be 1
     }
@@ -142,6 +151,25 @@ Describe 'The tool, filling a Word template' {
         Get-TestWordParagraph -Path (Join-Path $script:Folder 'out/kept.docx') | Should -Contain '|In Basel'
     }
 
+    It 'puts every value of the list into the document, even when every question is answered with Enter' {
+        Invoke-Tool | Should -Be 0
+
+        $text = @(Get-TestWordParagraph -Path (Join-Path $script:Folder 'out/kept.docx')) -join "`n"
+        foreach ($value in 'Party', 'open', 'Invoice', 'paid', '3.1', '2026-11-19') {
+            $text.Contains($value) | Should -BeTrue -Because "'$value' is in the list"
+        }
+        (Read-SpoTemplateMapping -Path $script:Mapping).ListAtEnd | Should -BeTrue
+    }
+
+    It 'asks where the list goes when the saved choices give it no place' {
+        $null = Export-SpoTemplateMapping -Mapping @{ Field = @(@{ Name = 'Place'; Source = 'Ask' }) } -Path $script:Mapping
+
+        Invoke-Tool -Answer $script:SetUp | Should -Be 0
+
+        ($global:ToolWordSaid -join "`n") | Should -BeLike '*Your saved choices*say where the list goes*'
+        (Read-SpoTemplateMapping -Path $script:Mapping).Section[0].Name | Should -Be 'Overview'
+    }
+
     It 'says what no longer fits, and asks for it again' {
         Invoke-Tool -Answer $script:SetUp | Should -Be 0
         $mapping = Read-SpoTemplateMapping -Path $script:Mapping
@@ -149,10 +177,10 @@ Describe 'The tool, filling a Word template' {
         $null = Export-SpoTemplateMapping -Mapping $mapping -Path $script:Mapping
         $global:ToolWordSaid.Clear()
 
-        Invoke-Tool -Answer '' | Should -Be 0
+        Invoke-Tool -Answer $script:AtEnd | Should -Be 0
 
         $said = $global:ToolWordSaid -join "`n"
-        $said | Should -BeLike "*no column 'Gone'*6) Section ""Overview"" (4 lines): as the template has it*"
+        $said | Should -BeLike "*no column 'Gone'*say where the list goes*6) Section ""Overview"" (4 lines): as the template has it*"
         @((Read-SpoTemplateMapping -Path $script:Mapping).Section) | Should -BeNullOrEmpty
     }
 
@@ -182,7 +210,7 @@ Describe 'The tool, filling a Word template' {
         # and 4 asked for.
         $setUp = '7', '2', '5', '3', '1', '1', '3', '3', '', ''
 
-        Invoke-Tool -Answer ($setUp + @('', '', '', '', '26/1', 'Chairs', '26/2', '', '')) | Should -Be 0
+        Invoke-Tool -Answer ($script:AtEnd + $setUp + @('', '', '', '', '26/1', 'Chairs', '26/2', '', '')) | Should -Be 0
 
         $global:ToolWordAnswers.Count | Should -Be 0
         @(Get-TestWordParagraph -Path (Join-Path $script:Folder 'out/kept.docx') | Where-Object { $_ -like 'Reference|+*' }) |
@@ -192,7 +220,7 @@ Describe 'The tool, filling a Word template' {
     It 'asks about lines each time, when they are chosen for it' {
         $setUp = '7', '3', '2', '', ''
 
-        Invoke-Tool -Answer ($setUp + @('', '', '', '', 'Good evening')) | Should -Be 0
+        Invoke-Tool -Answer ($script:AtEnd + $setUp + @('', '', '', '', 'Good evening')) | Should -Be 0
 
         Get-TestWordParagraph -Path (Join-Path $script:Folder 'out/kept.docx') | Should -Contain 'Note|Good evening'
     }
@@ -200,7 +228,7 @@ Describe 'The tool, filling a Word template' {
     It 'asks again for lines that are not one run of the section''s lines' {
         $setUp = '7', '1', '2,4', '40', 'x', '', '', ''
 
-        Invoke-Tool -Answer $setUp | Should -Be 0
+        Invoke-Tool -Answer ($script:AtEnd + $setUp) | Should -Be 0
 
         @($global:ToolWordSaid | Where-Object { $_ -like '*line numbers from 1 to 14*' }).Count | Should -Be 3
     }
@@ -222,6 +250,27 @@ Describe 'The tool, filling a Word template' {
         Invoke-Tool -Arguments @{ NoPrompt = $true; MappingPath = $copy } | Should -Be 0
 
         Test-Path -LiteralPath $script:Mapping | Should -BeFalse
+    }
+
+    It 'proposes the lines of a section that show one item, from the headings that repeat' {
+        . (Join-Path $script:RepoRoot 'packaging/ListToPdf/Export-Template.ps1')
+        $line = { param($Index, $Level, $Text) [pscustomobject]@{ Index = $Index; Level = $Level; ListLevel = $null; Text = $Text } }
+        $section = [pscustomobject]@{ Line = @(
+                & $line 1 1 'Welcome'
+                & $line 2 $null '...'
+                & $line 3 1 'ITEM'
+                & $line 4 $null '...'
+                & $line 5 2 'ITEM'
+                & $line 6 $null '...'
+                & $line 7 2 'ITEM'
+                & $line 8 $null '...'
+                & $line 9 1 'Other business'
+            )
+        }
+
+        Get-PatternRange -Section $section | Should -Be '3-8'
+        Get-PatternRange -Section ([pscustomobject]@{ Line = @(& $line 1 1 'Welcome') }) | Should -Be '1'
+        Get-PatternRange -Section ([pscustomobject]@{ Line = @((& $line 1 1 'Welcome'), (& $line 2 1 'Goodbye')) }) | Should -BeNullOrEmpty
     }
 
     It 'asks for the template''s address until one can be had, and stops on Enter' {

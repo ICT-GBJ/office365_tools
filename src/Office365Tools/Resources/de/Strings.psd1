@@ -681,6 +681,8 @@
     'Word.Question.Line'                                       = '{0}, Zeile {1}'
     'Word.Question.Parent'                                     = 'Titel von Punkt {0}, der in der Liste nur Unterpunkte hat'
     'Word.Question.Part'                                       = '{0}, Zeile {1}, Teil {2}'
+    'Word.Warning.AtEnd'                                       = 'Die Vorlage hat keine Stelle für die Zeilen, darum stehen diese Spalten am Ende des Dokuments: {0}'
+    'Word.Warning.Below'                                       = 'Diese Spalten haben keine Stelle in der Vorlage; ihre Werte stehen unter jedem Punkt: {0}'
     'Word.Warning.NoNumber'                                    = '{0} Zeile(n) haben keine Nummer in ''{1}''; sie stehen nach den nummerierten.'
     'Word.Warning.Numbering'                                   = 'Die Liste nummeriert einen Punkt {0}, das Dokument nummeriert ihn {1}.'
     'Word.Mapping.ColumnGone'                                  = 'Die Ansicht hat keine Spalte ''{0}'', die ''{1}'' verwendet.'

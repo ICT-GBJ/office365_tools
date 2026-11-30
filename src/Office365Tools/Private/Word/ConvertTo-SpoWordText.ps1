@@ -4,8 +4,9 @@
 .DESCRIPTION
     Plain text becomes one paragraph per line. Rich text keeps its paragraphs,
     bullets and numbers, and what is bold, italic or underlined; a link stays as
-    its text. Scripts, styles and pictures are left out, so nothing in a list can
-    make Word fetch or run anything.
+    its text and a picture as its description. Scripts, styles and the pictures
+    themselves are left out, so nothing in a list can make Word fetch or run
+    anything.
 .PARAMETER Value
     The value as read from the list.
 .PARAMETER Html
@@ -95,6 +96,10 @@ function ConvertTo-SpoWordText {
                 $list.Count++
                 $mark = if ($list.Ordered) { "$($list.Count). " } else { "$([char]0x2022) " }
                 $current.Add((& $piece (('    ' * ($lists.Count - 1)) + $mark) $null))
+            }
+            elseif ($name -eq 'img') {
+                $alt = [regex]::Match($tag.Groups['rest'].Value, '(?i)(?:^|\s)alt\s*=\s*(["''])(?<text>.*?)\1').Groups['text'].Value
+                if ($alt) { $current.Add((& $piece ([System.Net.WebUtility]::HtmlDecode($alt)) $format)) }
             }
             elseif ($name -in 'td', 'th' -and $current.Count -gt 0) {
                 $current.Add((& $piece ' ' $format))
