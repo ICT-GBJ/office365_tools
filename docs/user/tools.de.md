@@ -146,10 +146,25 @@ deine.
 | `{{#je Zeile}}` ... `{{/je}}` | Wiederholt die Zeilen dazwischen für jede Zeile der Liste. In einer Tabelle setzt du das erste in die erste und das zweite in die letzte Zelle einer Zeile, dann wiederholt sich die Tabellenzeile. |
 | `{{#je Zeile; Ebene aus Nummer}}` | Eine Nummer wie `4` oder `4.1` wählt die Überschrift: `4` bekommt die Zeile in Überschrift 1, `4.1` die in Überschrift 2. Überschriften, die direkt aufeinander folgen, teilen sich die Zeilen darunter. |
 | `{{#je Zeile; sortiert nach Datum, Betreff}}` | Sortiert die Zeilen. Ohne Angabe kommen sie nach ihrer Nummer, sonst wie in der Ansicht. |
+| `{{#je Zeile; nur wo Anlagen}}` | Schreibt nur die Zeilen, die in dieser Spalte einen Wert haben, etwa die Zeilen mit einer Anlage. |
+| `{{#wenn Status}}` ... `{{#sonst}}` ... `{{/wenn}}` | In einem Block: Die Zeilen vor `{{#sonst}}` werden für eine Zeile der Liste geschrieben, die in dieser Spalte einen Wert hat, die Zeilen danach für eine ohne Wert. `{{#sonst}}` kann wegfallen. |
+| `{{#wenn Zeilen}}` ... `{{/wenn}}` | Um einen Block herum: Was dort steht, etwa eine Überschrift, wird nur geschrieben, wenn der Block Zeilen hat. |
 | `{{#ohne Erstellt, Geändert}}` | Lässt diese Spalten im Dokument weg. |
 
-Auf Englisch heissen die Wörter `{{#each row; level from ...; sorted by ...}}`,
-`{{/each}}` und `{{#without ...}}`; beide gelten in jeder Sprache der Tools.
+Auf Englisch heissen die Wörter `{{#each row; level from ...; sorted by ...; only where ...}}`,
+`{{/each}}`, `{{#if ...}}`, `{{#else}}`, `{{/if}}`, `rows` und `{{#without ...}}`;
+beide gelten in jeder Sprache der Tools.
+
+`{{#wenn}}`, `{{#sonst}}` und `{{/wenn}}` stehen je in einer eigenen Zeile. Hat ein
+Punkt mehrere Zeilen in der Liste, etwa je eine Zeile des Protokolls, bekommt er
+seine Überschrift nur einmal: Die Zeilen folgen mit derselben Nummer aufeinander,
+und die Zeilen unter der Überschrift werden für jede von ihnen geschrieben. Zeigt
+die Überschrift in einer späteren Zeile einen anderen Wert, steht er unter den
+Zeilen dieser Zeile.
+
+Für `Ebene aus` braucht die Vorlage keine Überschrift-Formatvorlagen: Zeigen ihre
+Zeilen direkt nacheinander die Nummer, sind sie die Überschriften, die erste für
+Ebene 1, die nächste für Ebene 2.
 
 - **Leere Werte hinterlassen nichts.** Eine Zeile, deren Platzhalter für eine
   Zeile der Liste alle leer sind, fällt weg, etwa die Zeile eines Ergebnisses,

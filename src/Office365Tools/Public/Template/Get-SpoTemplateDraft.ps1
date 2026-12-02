@@ -21,10 +21,16 @@
                                the lines between are repeated for every row
       {{#each row; level from No.; sorted by Day}}
                                numbers such as 4 and 4.1 choose the heading
+      {{#each row; only where Files}}
+                               only the rows that have a value in that column
+      {{#if Status}} ... {{#else}} ... {{/if}}
+                               lines for a row that has a value in that column,
+                               and else those after {{#else}}
+      {{#if rows}} ... {{/if}} what stands around a block, only if it has rows
       {{#without Created}}     a column that is not to be in the document
 
-    In German: {{#je Zeile}}, {{/je}}, "Ebene aus", "sortiert nach" and
-    {{#ohne}}.
+    In German: {{#je Zeile}}, {{/je}}, "Ebene aus", "sortiert nach", "nur wo",
+    {{#wenn}}, {{#sonst}}, {{/wenn}}, "Zeilen" and {{#ohne}}.
 .PARAMETER Library
     Title, URL name, or GUID of the list.
 .PARAMETER View
@@ -36,8 +42,8 @@
 .OUTPUTS
     PSCustomObject 'Office365Tools.TemplateDraft': Library, View, Path, Row,
     RowCount, Column, Header, RichText, Field (every column a placeholder can
-    name), Read (the columns read), Block (the columns, levels and sort of each
-    block), Outside, Below, LeftOut, Parent (numbers that need a title),
+    name), Read (the columns read), Block (the columns, levels, sort and filter
+    of each block), Outside, Below, LeftOut, Parent (numbers that need a title),
     Unfilled and Warning.
 .EXAMPLE
     $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path ./Letter.docx
@@ -103,7 +109,8 @@ function Get-SpoTemplateDraft {
     }
 
     $parents = foreach ($block in ($blocks | Where-Object { $_.LevelBy -and $_.Deepest -gt 1 })) {
-        Get-SpoWordRowOrder -Row $rows -LevelBy $block.LevelBy -SortBy $block.SortBy -Deepest $block.Deepest |
+        Get-SpoWordRowOrder -Row $rows -LevelBy $block.LevelBy -SortBy $block.SortBy -Deepest $block.Deepest `
+            -Where $block.Where -RichText $selection.RichText |
             Where-Object { $null -eq $_.Row } | ForEach-Object { $_.Number }
     }
 
@@ -124,6 +131,7 @@ function Get-SpoTemplateDraft {
                     Column  = @($block.Column | Select-Object -Unique | ForEach-Object { & $heading $_ })
                     LevelBy = $(if ($block.LevelBy) { & $heading $block.LevelBy } else { '' })
                     SortBy  = @($block.SortBy | Where-Object { $_ } | ForEach-Object { & $heading $_ })
+                    Where   = @($block.Where | Where-Object { $_ } | ForEach-Object { & $heading $_ })
                     Level   = $block.Deepest
                 }
             })

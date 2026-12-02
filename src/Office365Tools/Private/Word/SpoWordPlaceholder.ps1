@@ -1,4 +1,4 @@
-<#
+﻿<#
     Internal: the placeholders of a Word template. Whoever writes a template
     types them in Word:
 
@@ -7,9 +7,15 @@
       {{#each row}}            from here ...
       {{/each}}                ... to here is repeated for every row
       {{#each row; level from No.; sorted by Day}}
+      {{#each row; only where Files}}   only the rows that have a value there
+      {{#if Status}} ... {{#else}} ... {{/if}}
+                               lines for the rows that have a value in the
+                               column, and else those after #else
+      {{#if rows}} ... {{/if}} what stands around a block, only if it has rows
       {{#without Created}}     a column that is not to be in the document
 
-    In German: #je Zeile, Ebene aus, sortiert nach, /je and #ohne.
+    In German: #je Zeile, Ebene aus, sortiert nach, nur wo, /je, #wenn, #sonst,
+    /wenn, Zeilen and #ohne.
 
     A column is named by its heading or its internal name. Nothing here knows
     what a list or a template is about.
@@ -50,21 +56,31 @@ function ConvertFrom-SpoWordDirective {
     )
 
     $said = $Body.Trim()
-    $result = [ordered]@{ Kind = 'Value'; Body = $said; LevelBy = ''; SortBy = @(); Name = @() }
+    $result = [ordered]@{
+        Kind = 'Value'; Body = $said; LevelBy = ''; SortBy = @(); Where = @(); Name = @(); Condition = ''; Rows = $false
+    }
     $split = { param([string]$Text, [string]$By) @($Text -split $By | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 
     if ($said -match '^#\s*(je|each)(?![\p{L}\p{Nd}])(\s+(zeile|row)(?![\p{L}\p{Nd}]))?(?<options>.*)$') {
         $result.Kind = 'Start'
         $options = $Matches['options'].Trim(' ', ';', ',')
-        foreach ($chunk in [regex]::Split($options, '(?i)[\s;,]+(?=(?:ebene aus|level from|sortiert nach|sorted by)\s)')) {
+        foreach ($chunk in [regex]::Split($options, '(?i)[\s;,]+(?=(?:ebene aus|level from|sortiert nach|sorted by|nur wo|only where)\s)')) {
             $one = $chunk.Trim(' ', ';', ',')
             if (-not $one) { continue }
             if ($one -match '^(ebene aus|level from)\s+(?<name>.+)$') { $result.LevelBy = $Matches['name'].Trim() }
             elseif ($one -match '^(sortiert nach|sorted by)\s+(?<names>.+)$') { $result.SortBy = & $split $Matches['names'] ',' }
+            elseif ($one -match '^(nur wo|only where)\s+(?<names>.+)$') { $result.Where = & $split $Matches['names'] ',' }
             else { $result.Kind = 'Unknown' }
         }
     }
     elseif ($said -match '^/\s*(je|each)$') { $result.Kind = 'End' }
+    elseif ($said -match '^#\s*(wenn|if)\s+(?<name>.+)$') {
+        $result.Kind = 'If'
+        $result.Condition = $Matches['name'].Trim()
+        $result.Rows = $result.Condition -match '^(zeilen|rows)$'
+    }
+    elseif ($said -match '^#\s*(sonst|else)$') { $result.Kind = 'Else' }
+    elseif ($said -match '^/\s*(wenn|if)$') { $result.Kind = 'EndIf' }
     elseif ($said -match '^#\s*(ohne|without)\s+(?<names>.+)$') {
         $result.Kind = 'Without'
         # A semicolon where a name holds a comma.
@@ -203,6 +219,10 @@ function Get-SpoWordPlan {
     $short = { param([string]$Text) $one = ($Text -replace '\s+', ' ').Trim(); if ($one.Length -gt 60) { $one.Substring(0, 57) + '...' } else { $one } }
 
     $open = $null
+    # The conditions begun and not yet ended, and those ended.
+    $begun = [System.Collections.Generic.List[object]]::new()
+    $ended = [System.Collections.Generic.List[object]]::new()
+    $made = 0
     foreach ($name in @($Document.Part.Keys | Where-Object { $_ -notin 'word/styles.xml', 'word/numbering.xml' })) {
         $ns = Get-SpoWordNamespace -Document $Document.Part[$name]
 
@@ -233,9 +253,33 @@ function Get-SpoWordPlan {
                 elseif ($name -ne 'word/document.xml') {
                     $problems.Add((Get-O365String 'Word.Template.MarkerOutsideText' $written))
                 }
+                elseif ($item.Kind -eq 'If') {
+                    $made++
+                    $begun.Add([pscustomobject]@{
+                            Number = $made; Written = $written; Column = $item.Condition; Rows = $item.Rows
+                            If = $paragraph; Else = $null; End = $null
+                        })
+                }
+                elseif ($item.Kind -eq 'Else') {
+                    if ($begun.Count -eq 0) { $problems.Add((Get-O365String 'Word.Template.NoIf' $written)) }
+                    elseif ($begun[-1].Else) { $problems.Add((Get-O365String 'Word.Template.TwoElse' $begun[-1].Written)) }
+                    else { $begun[-1].Else = $paragraph }
+                }
+                elseif ($item.Kind -eq 'EndIf') {
+                    if ($begun.Count -eq 0) { $problems.Add((Get-O365String 'Word.Template.NoIf' $written)) }
+                    else {
+                        $begun[-1].End = $paragraph
+                        $ended.Add($begun[-1])
+                        $begun.RemoveAt($begun.Count - 1)
+                    }
+                }
                 elseif ($item.Kind -eq 'Start') {
                     if ($open) { $problems.Add((Get-O365String 'Word.Template.Nested' $written)) }
-                    else { $open = [pscustomobject]@{ Start = $paragraph; LevelBy = $item.LevelBy; SortBy = @($item.SortBy) } }
+                    else {
+                        $open = [pscustomobject]@{
+                            Start = $paragraph; LevelBy = $item.LevelBy; SortBy = @($item.SortBy); Where = @($item.Where)
+                        }
+                    }
                 }
                 elseif (-not $open) {
                     $problems.Add((Get-O365String 'Word.Template.NoStart' $written))
@@ -251,6 +295,7 @@ function Get-SpoWordPlan {
                                 Range   = $range
                                 LevelBy = $open.LevelBy
                                 SortBy  = $open.SortBy
+                                Where   = $open.Where
                             })
                     }
                     $open = $null
@@ -259,6 +304,7 @@ function Get-SpoWordPlan {
         }
     }
     if ($open) { $problems.Add((Get-O365String 'Word.Template.NoEnd')) }
+    foreach ($frame in $begun) { $problems.Add((Get-O365String 'Word.Template.NoEndIf' $frame.Written)) }
 
     # Which block each value stands in.
     $inside = @{}
@@ -276,12 +322,104 @@ function Get-SpoWordPlan {
         if ($inside.ContainsKey($value.Paragraph)) { $value.Block = $inside[$value.Paragraph] }
     }
 
+    $conditions = @(Get-SpoWordCondition -Frame $ended.ToArray() -Block $blocks.ToArray() -Inside $inside -Problem $problems)
+
     [pscustomobject]@{
         Block     = $blocks.ToArray()
         Value     = $values.ToArray()
         Without   = $without.ToArray()
+        Condition = $conditions
         Directive = $directives.ToArray()
         Problem   = @($problems | Select-Object -Unique)
+    }
+}
+
+# The conditions of a template that can be kept: each with the lines of its
+# markers, the block it is in, or else the blocks it surrounds. What cannot be
+# kept is said in Problem.
+function Get-SpoWordCondition {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [object[]]$Frame,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [object[]]$Block,
+
+        # Paragraph to the number of the block it is in.
+        [Parameter(Mandatory)]
+        [hashtable]$Inside,
+
+        # What is wrong is added to it.
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$Problem
+    )
+
+    foreach ($one in $Frame) {
+        $lines = @($one.If, $one.Else, $one.End | Where-Object { $_ })
+
+        # The markers stand in lines of their own, side by side.
+        $alone = $true
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            for ($j = $i + 1; $j -lt $lines.Count; $j++) { if ($lines[$i] -eq $lines[$j]) { $alone = $false } }
+            if (-not (Test-SpoWordBlank -Node $lines[$i])) { $alone = $false }
+        }
+        if (-not $alone) {
+            $Problem.Add((Get-O365String 'Word.Template.ConditionLine' $one.Written))
+            continue
+        }
+        if (@($lines | Where-Object { $_.ParentNode -ne $one.If.ParentNode }).Count -gt 0) {
+            $Problem.Add((Get-O365String 'Word.Template.ConditionApart' $one.Written))
+            continue
+        }
+
+        $owner = 0
+        $surrounds = @()
+        if ($one.Rows) {
+            if ($Inside.ContainsKey($one.If)) {
+                $Problem.Add((Get-O365String 'Word.Template.RowsInBlock' $one.Written))
+                continue
+            }
+            $between = [System.Collections.Generic.HashSet[object]]::new()
+            for ($node = $one.If.NextSibling; $node -and $node -ne $one.End; $node = $node.NextSibling) {
+                if ($node -is [System.Xml.XmlElement]) {
+                    foreach ($paragraph in (Get-SpoWordInnerParagraph -Node $node)) { $null = $between.Add($paragraph) }
+                }
+            }
+            $surrounds = @($Block | Where-Object { $between.Contains($_.Start) } | ForEach-Object { $_.Number })
+            if ($surrounds.Count -eq 0) {
+                $Problem.Add((Get-O365String 'Word.Template.RowsNoBlock' $one.Written))
+                continue
+            }
+        }
+        else {
+            if (-not $Inside.ContainsKey($one.If) -or @($lines | Where-Object { -not $Inside.ContainsKey($_) -or $Inside[$_] -ne $Inside[$one.If] }).Count -gt 0) {
+                $Problem.Add((Get-O365String 'Word.Template.ConditionOutside' $one.Written))
+                continue
+            }
+            $owner = $Inside[$one.If]
+            $first = @($Block | Where-Object { $_.Number -eq $owner })[0].Range.First
+            if ($first.ParentNode -ne $one.If.ParentNode) {
+                $Problem.Add((Get-O365String 'Word.Template.ConditionApart' $one.Written))
+                continue
+            }
+        }
+
+        [pscustomobject]@{
+            Number    = $one.Number
+            Written   = $one.Written
+            Column    = $one.Column
+            Rows      = $one.Rows
+            Block     = $owner
+            Surrounds = $surrounds
+            IfLine    = $one.If
+            ElseLine  = $one.Else
+            EndLine   = $one.End
+        }
     }
 }
 
@@ -362,9 +500,15 @@ function Resolve-SpoWordPlan {
 
     $level = @{}
     $sort = @{}
+    $where = @{}
     foreach ($block in $Plan.Block) {
         $level[$block.Number] = if ($block.LevelBy) { "$(& $find $block.LevelBy)" } else { '' }
         $sort[$block.Number] = @(foreach ($name in $block.SortBy) { & $find $name })
+        $where[$block.Number] = @(foreach ($name in $block.Where) { & $find $name })
+    }
+    $condition = @{}
+    foreach ($one in $Plan.Condition) {
+        if (-not $one.Rows) { $condition[$one.Number] = "$(& $find $one.Column)" }
     }
     $without = @(foreach ($name in $Plan.Without) { & $find $name })
 
@@ -379,11 +523,13 @@ function Resolve-SpoWordPlan {
     )
 
     [pscustomobject]@{
-        Value   = $value
-        LevelBy = $level
-        SortBy  = $sort
-        Without = @($without | Where-Object { $_ } | Select-Object -Unique)
-        Problem = $problems
+        Value     = $value
+        LevelBy   = $level
+        SortBy    = $sort
+        Where     = $where
+        Condition = $condition
+        Without   = @($without | Where-Object { $_ } | Select-Object -Unique)
+        Problem   = $problems
     }
 }
 

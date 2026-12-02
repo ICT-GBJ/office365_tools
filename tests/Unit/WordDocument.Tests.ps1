@@ -1,4 +1,4 @@
-<#
+﻿<#
     Writing the rows of a list into a Word document where its placeholders say,
     and handing the result to Word.
 
@@ -372,6 +372,124 @@ Describe 'Writing a list into a document' {
         Get-TestWordParagraph -Path $written.Path | Should -Contain 'Note|Invoice: Paid'
     }
 
+    It 'writes only the rows that have a value where the block says, and asks nothing of the others' {
+        $template = New-TestTemplate -Line 'Note|{{#each row; only where Decision}}', 'Note|{{Subject}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Decision, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|Invoice', 'Note|Party')
+        $written.Missing | Should -BeNullOrEmpty
+        $written.Cell.Text | Should -Not -Contain 'Last'
+    }
+
+    It 'checks the values of a row that one block leaves out and another writes' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}',
+        'Note|{{#each row; only where Decision}}', 'Note|{{Decision}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|Last', 'Note|Invoice', 'Note|Party', 'Note|Paid', 'Note|Yes')
+        $written.Missing | Should -BeNullOrEmpty
+        $written.Cell.Text | Should -Contain 'Last'
+    }
+
+    It 'writes the lines of a condition for a row that has a value there, and the others for one that has none' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Note|{{#if Decision}}', 'Marked|{{Decision}}',
+        'Note|{{#else}}', 'Reference|no decision', 'Note|{{/if}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @(
+            'Head1|Last', 'Reference|no decision'
+            'Head1|Invoice', 'Marked|Paid'
+            'Head1|Party', 'Marked|Yes'
+        )
+        $written.Missing | Should -BeNullOrEmpty
+    }
+
+    It 'writes what a condition holds for rows that have a value in the column, and nothing else' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Note|{{#if Owner}}', 'Reference|{{Nr}}{tab}{{Owner}}',
+        'Note|{{/if}}', 'Note|{{/each}}', 'Note|{{#without Notes, Decision, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @(
+            # What its own heading has no line for stands below it.
+            'Head1|Last', 'Reference|Item no.: 10'
+            'Head1|Invoice', 'Reference|3.1>Alex Example'
+            'Head1|Party', 'Reference|2>Pat Example/Alex Example'
+        )
+        $written.Appended | Should -Be @('Item no.')
+    }
+
+    It 'writes what surrounds a block only where the block has rows' -ForEach @(
+        @{ Where = 'Decision'; Expected = @('Head1|Decisions', 'Note|Invoice', 'Note|Party', 'Note|end') }
+        @{ Where = 'Extra'; Expected = @('Note|end') }
+    ) {
+        $template = New-TestTemplate -Line 'Note|{{#if rows}}', 'Head1|Decisions', "Note|{{#each row; only where $Where}}", 'Note|{{Subject}}',
+        'Note|{{/each}}', 'Note|{{/if}}', 'Note|end', 'Note|{{#without Nr, Notes, Decision, Owner, Meeting, Extra, Day}}'
+        $rows = if ($Where -eq 'Extra') { $script:Rows } else { $script:Rows[1..2] }
+
+        $written = Write-TestList -Template $template -Row $rows
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be $Expected
+    }
+
+    It 'writes the other lines of a condition on rows where the block has none' {
+        $template = New-TestTemplate -Line 'Note|{{#if rows}}', "Note|{{#each row; only where Extra}}", 'Note|{{Subject}}', 'Note|{{/each}}',
+        'Note|{{#else}}', 'Note|nothing', 'Note|{{/if}}', 'Note|{{#without Nr, Notes, Decision, Owner, Meeting, Extra, Day}}'
+
+        Get-TestWordParagraph -Path (Write-TestList -Template $template).Path | Should -Be @('Note|nothing')
+    }
+
+    It 'writes the heading of an item once, though several rows belong to it' {
+        $second = $script:Rows[2].PSObject.Copy()
+        $second.Title = 'Party'
+        $second.Notes = '<p>closed</p>'
+        $template = New-TestTemplate -Line 'Note|{{#each row; level from Item no.}}', 'Head1|{{Item no.}} {{Subject}}',
+        'Head2|{{Item no.}} {{Subject}}', 'Note|{{Notes}}', 'Note|{{/each}}',
+        'Note|{{#without Decision, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template -Row @($script:Rows[2], $second)
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Head1|2 Party', 'Note|open', 'Note|closed')
+        $written.Missing | Should -BeNullOrEmpty
+        $written.Appended | Should -BeNullOrEmpty
+    }
+
+    It 'writes below an item what a later row says otherwise in the heading' {
+        $second = $script:Rows[2].PSObject.Copy()
+        $second.Title = 'Party, second part'
+        $template = New-TestTemplate -Line 'Note|{{#each row; level from Item no.}}', 'Head1|{{Item no.}} {{Subject}}',
+        'Head2|{{Item no.}} {{Subject}}', 'Note|{{Decision}}', 'Note|{{/each}}',
+        'Note|{{#without Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template -Row @($script:Rows[2], $second)
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Head1|2 Party', 'Note|Yes', 'Note|Yes', 'Note|Subject: Party, second part')
+        $written.Missing | Should -BeNullOrEmpty
+        $written.Appended | Should -Be @('Subject')
+    }
+
+    It 'takes the lines that show the numbers for the headings where a template has no heading styles' {
+        $template = New-TestTemplate -Line 'Note|{{#each row; level from Item no.}}', 'Note|{{Item no.}}. {{Subject}}',
+        'Note|{{Item no.}} {{Subject}}', 'Marked|{{Decision}}', 'Note|{{/each}}',
+        'Note|{{#without Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @(
+            'Note|2. Party', 'Marked|Yes'
+            'Note|3. Finance'
+            'Note|3.1 Invoice', 'Marked|Paid'
+            'Note|10. Last'
+        )
+        $written.Missing | Should -BeNullOrEmpty
+    }
+
     It 'writes a date in the format of its placeholder, and looks for that in the PDF' {
         $template = New-TestTemplate -Line 'Note|Held in {{Day:yyyy}}', 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}'
 
@@ -436,6 +554,18 @@ Describe 'Get-SpoTemplateDraft' {
         $draft.LeftOut | Should -BeNullOrEmpty
         $draft.Parent | Should -Be @('3')
         $draft.Unfilled | Should -Be @('Room')
+    }
+
+    It 'says which rows a block takes, and does not ask for the title of an item only the others have' {
+        $template = New-TestTemplate -Line 'Note|{{#each row; level from Item no.; only where Decision}}', 'Head1|{{Subject}}', 'Head2|{{Subject}}',
+        'Note|{{/each}}'
+
+        $draft = Get-SpoTemplateDraft -Library Duties -Path $template
+
+        $draft.Block[0].Where | Should -Be @('Decision')
+        # Item 10 has no decision: there is no item 3 for it, and so no stand-in.
+        $draft.Parent | Should -Be @('3')
+        $draft.Row.Count | Should -Be 3
     }
 
     It 'reads a column the document names and the view does not show' {

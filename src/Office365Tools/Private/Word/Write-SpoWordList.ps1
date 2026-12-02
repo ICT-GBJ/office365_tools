@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Internal: writes a list into a copy of a Word document, where its
     placeholders say.
@@ -12,6 +12,14 @@
     A line whose placeholders are all empty for a row is left out, as is a table
     row; a numbered heading of a level stays, because Word counts it. Whatever
     stands outside a block takes each value of the list once.
+
+    "only where" makes a block take only the rows that have a value in the
+    columns named. Rows that follow each other with the same number have the
+    heading of their item once. Lines between #if and #else are written for a row
+    that has a value in the column, those between #else and /if for one that has
+    none; "#if rows" around a block writes what stands there only if the block
+    has rows. A row that no block takes is left out and is not looked for in the
+    PDF.
 
     No column of the view is dropped. A column the template names nowhere is
     written below each item under its heading, unless the template leaves it out
@@ -106,6 +114,10 @@ function Write-SpoWordList {
     $blocks = @(Get-SpoWordBlockShape -Document $Document -Plan $Plan -Resolved $Resolved)
     $placement = Get-SpoWordPlacement -Plan $Plan -Resolved $Resolved -Block $blocks -Column $Column
     $inValue = Get-SpoWordParagraphColumn -Plan $Plan -Resolved $Resolved
+    # How many rows each block writes, and which rows any block writes at all: a
+    # row that every block leaves out, as the template says, is not looked for.
+    $rowsOf = @{}
+    $taken = [System.Collections.Generic.HashSet[int]]::new()
 
     # The instructions go: what then says nothing was only a marker.
     foreach ($paragraph in $Plan.Directive) { Remove-SpoWordDirective -Paragraph $paragraph }
@@ -122,15 +134,58 @@ function Write-SpoWordList {
                 $null -eq (Get-SpoWordParagraphLevel -Paragraph $_ -Style $Document.Style).ListLevel
             } | Sort-Object { -not $inValue.ContainsKey($_) } -Stable) | Select-Object -First 1
 
-        foreach ($planned in @(Get-SpoWordRowOrder -Row $Row -LevelBy $block.LevelBy -SortBy $block.SortBy -Deepest $block.Deepest)) {
+        $order = @(Get-SpoWordRowOrder -Row $Row -LevelBy $block.LevelBy -SortBy $block.SortBy -Deepest $block.Deepest `
+                -Where $block.Where -RichText $RichText -DateFormat $DateFormat)
+        $rowsOf[$block.Number] = @($order | Where-Object { $null -ne $_.Row }).Count
+        foreach ($each in $order) { if ($null -ne $each.Row) { $null = $taken.Add($each.Position) } }
+
+        $beforeNumber = ''
+        $before = $null
+        foreach ($planned in $order) {
             $standIn = $null -eq $planned.Row
+
+            # An item that goes on in the next row has its heading once.
+            $previous = $before
+            $repeat = (-not $standIn) -and $planned.Number -and $null -ne $previous -and $planned.Number -eq $beforeNumber
+            $beforeNumber = $planned.Number
+            $before = $planned.Row
 
             $shown = @(foreach ($item in $layout) {
                     if (-not $item.Group) { if (-not $standIn) { $item.Node } }
                     elseif ($item.Group -notcontains $planned.Level) { continue }
-                    elseif ($item.Depth) { if ($item.Depth -eq $planned.Level) { $item.Node } }
+                    elseif ($item.Depth) { if ($item.Depth -eq $planned.Level -and -not $repeat) { $item.Node } }
                     elseif (-not $standIn) { $item.Node }
                 })
+
+            # Lines for a row that has a value in a column, or that has none.
+            if (-not $standIn -and $block.Condition.Count -gt 0) {
+                $shown = @($shown | Where-Object {
+                        $holds = $true
+                        foreach ($need in $block.Condition[$_]) {
+                            $said = (Get-SpoWordValue -Record $planned.Row -Column $need.Column -DateFormat $DateFormat -RichText $RichText).Text
+                            if ([bool]$said -ne $need.Holds) { $holds = $false }
+                        }
+                        $holds
+                    })
+            }
+
+            # What the headings of the item showed is not shown again: it counts as
+            # written if it is the same, and else is written below the item.
+            $differs = @()
+            $same = @()
+            if ($repeat) {
+                $columns = @($layout | Where-Object { $_.Depth -eq $planned.Level } | ForEach-Object { Get-SpoWordInnerParagraph -Node $_.Node } |
+                        Where-Object { $inValue.ContainsKey($_) } | ForEach-Object { $inValue[$_] } | Select-Object -Unique)
+                foreach ($name in $columns) {
+                    $now = (Get-SpoWordValue -Record $planned.Row -Column $name -DateFormat $DateFormat -RichText $RichText).Text
+                    if (-not $now) { continue }
+                    if ($now -eq (Get-SpoWordValue -Record $previous -Column $name -DateFormat $DateFormat -RichText $RichText).Text) {
+                        $null = $written.Add("$($planned.Position)|$name")
+                        $same += $name
+                    }
+                    else { $differs += $name }
+                }
+            }
             if ($shown.Count -eq 0) { continue }
 
             # A stand-in has a title and nothing else: the first column its
@@ -190,9 +245,9 @@ function Write-SpoWordList {
             # -- What the template gives no place ----------------------------------
             if ($standIn) { continue }
             $here = @($shown | ForEach-Object { Get-SpoWordInnerParagraph -Node $_ } |
-                    Where-Object { $inValue.ContainsKey($_) } | ForEach-Object { $inValue[$_] })
-            $wanted = @(if ($block.Number -eq $placement.Primary) { $placement.Unplaced }) +
-            @($placement.Only[$block.Number] | Where-Object { $_ -and $_ -notin $here })
+                    Where-Object { $inValue.ContainsKey($_) } | ForEach-Object { $inValue[$_] }) + $same
+            $wanted = @(@(if ($block.Number -eq $placement.Primary) { $placement.Unplaced; $differs }) +
+                @($placement.Only[$block.Number] | Where-Object { $_ -and $_ -notin $here }) | Select-Object -Unique)
 
             $more = @(foreach ($name in $wanted) {
                     $found = Get-SpoWordValue -Record $planned.Row -Column $name -DateFormat $DateFormat -RichText $RichText
@@ -226,6 +281,21 @@ function Write-SpoWordList {
         }
 
         Remove-SpoWordRange -Element $block.Range
+    }
+
+    # -- What stands around blocks only where they have rows ------------------------
+    foreach ($condition in @($Plan.Condition | Where-Object { $_.Rows })) {
+        $has = @($condition.Surrounds | Where-Object { $rowsOf[$_] -gt 0 }).Count -gt 0
+        $part = 0
+        $doomed = [System.Collections.Generic.List[object]]::new()
+        foreach ($node in @($condition.IfLine.ParentNode.ChildNodes)) {
+            if ($node -eq $condition.IfLine) { $part = 1; continue }
+            if ($condition.ElseLine -and $node -eq $condition.ElseLine) { $part = 2; continue }
+            if ($node -eq $condition.EndLine) { break }
+            $drop = if ($part -eq 1) { -not $has } elseif ($part -eq 2) { $has } else { $false }
+            if ($drop -and $node -is [System.Xml.XmlElement]) { $doomed.Add($node) }
+        }
+        foreach ($node in $doomed) { Remove-SpoWordNode -Node $node -Top $null }
     }
 
     # -- Outside the blocks: each value of the list once --------------------------
@@ -277,6 +347,7 @@ function Write-SpoWordList {
         $position = 0
         foreach ($record in $Row) {
             $position++
+            if (-not $taken.Contains($position)) { continue }
             foreach ($name in @($Column | Where-Object { $_ -notin $Resolved.Without })) {
                 if ($written.Contains("$position|$name")) { continue }
                 if (-not (Get-SpoWordValue -Record $record -Column $name -DateFormat $DateFormat -RichText $RichText).Text) { continue }
@@ -290,7 +361,7 @@ function Write-SpoWordList {
     # What the list holds, written as the document has it, and what else was
     # written: all of it has to be in the PDF.
     $expected = @(Get-SpoWordExpectedCell -Row $Row -Column @($Column | Where-Object { $_ -notin $Resolved.Without }) `
-            -RichText $RichText -Format $format -DateFormat $DateFormat |
+            -RichText $RichText -Format $format -DateFormat $DateFormat -Only @($taken) |
             ForEach-Object { [pscustomobject]@{ Row = $_.Row; Column = & $heading $_.Column; Text = $_.Text } })
     $known = [System.Collections.Generic.HashSet[string]]::new([string[]]@($expected | ForEach-Object { "$($_.Row)|$($_.Column)|$($_.Text)" }))
 
@@ -379,12 +450,17 @@ function Get-SpoWordExpectedCell {
         [hashtable]$Format = @{},
 
         [Parameter()]
-        [string]$DateFormat = 'yyyy-MM-dd'
+        [string]$DateFormat = 'yyyy-MM-dd',
+
+        # The positions of the rows that count, or all of them.
+        [Parameter()]
+        [int[]]$Only
     )
 
     $position = 0
     foreach ($record in $Row) {
         $position++
+        if ($PSBoundParameters.ContainsKey('Only') -and $position -notin $Only) { continue }
         foreach ($name in $Column) {
             $found = Get-SpoWordValue -Record $record -Column $name -Format $Format[$name] -DateFormat $DateFormat -RichText $RichText
             foreach ($said in (Get-SpoWordSaidLine -Text $found.Text)) {
@@ -445,6 +521,8 @@ function Get-SpoWordNamedColumn {
         $Resolved.Value.Values | ForEach-Object { $_.Column }
         $Resolved.LevelBy.Values
         $Resolved.SortBy.Values | ForEach-Object { $_ }
+        $Resolved.Where.Values | ForEach-Object { $_ }
+        $Resolved.Condition.Values
     ) | Where-Object { $_ } | Select-Object -Unique
 }
 
@@ -498,19 +576,41 @@ function Get-SpoWordBlockShape {
                 -not ($holds -and (Test-SpoWordBlank -Node $_))
             })
         $levelBy = "$($Resolved.LevelBy[$block.Number])"
-        $head = @(if ($levelBy) { Get-SpoWordHead -Unit $unit -Style $Document.Style -Label $labels -Value $shown })
+        $head = @(if ($levelBy) { Get-SpoWordHead -Unit $unit -Style $Document.Style -Label $labels -Value $shown -LevelBy $levelBy })
+
+        # Node to what a row has to hold for it to be written: the column of each
+        # condition it stands in, and whether it stands before #else or after.
+        $needs = @{}
+        foreach ($condition in @($Plan.Condition | Where-Object { $_.Block -eq $block.Number })) {
+            $at = @{}
+            $siblings = @($condition.IfLine.ParentNode.ChildNodes)
+            for ($i = 0; $i -lt $siblings.Count; $i++) { $at[$siblings[$i]] = $i }
+            $from = $at[$condition.IfLine]
+            $to = $at[$condition.EndLine]
+            $middle = if ($condition.ElseLine) { $at[$condition.ElseLine] } else { $to }
+            foreach ($node in $unit) {
+                if (-not $at.ContainsKey($node)) { continue }
+                $place = $at[$node]
+                $holds = if ($place -gt $from -and $place -lt $middle) { $true } elseif ($place -gt $middle -and $place -lt $to) { $false } else { $null }
+                if ($null -eq $holds) { continue }
+                if (-not $needs.ContainsKey($node)) { $needs[$node] = [System.Collections.Generic.List[object]]::new() }
+                $needs[$node].Add([pscustomobject]@{ Column = $Resolved.Condition[$condition.Number]; Holds = $holds })
+            }
+        }
 
         [pscustomobject]@{
-            Number  = $block.Number
-            Range   = $range
-            Unit    = $unit
-            LevelBy = $levelBy
-            SortBy  = @($Resolved.SortBy[$block.Number] | Where-Object { $_ })
-            Head    = $head
-            Deepest = $(if ($head.Count -gt 0) { @($head | ForEach-Object { $_.Depth } | Sort-Object -Unique).Count } else { 1 })
+            Number    = $block.Number
+            Range     = $range
+            Unit      = $unit
+            LevelBy   = $levelBy
+            SortBy    = @($Resolved.SortBy[$block.Number] | Where-Object { $_ })
+            Where     = @($Resolved.Where[$block.Number] | Where-Object { $_ })
+            Condition = $needs
+            Head      = $head
+            Deepest   = $(if ($head.Count -gt 0) { @($head | ForEach-Object { $_.Depth } | Sort-Object -Unique).Count } else { 1 })
             # Word shows the numbers where every heading is numbered.
-            Shows   = [bool]($head.Count -gt 0 -and @($head | Where-Object { -not $_.Numbered }).Count -eq 0)
-            Column  = @($Plan.Value | Where-Object { $_.Block -eq $block.Number } | ForEach-Object { $Resolved.Value[$_.Body].Column })
+            Shows     = [bool]($head.Count -gt 0 -and @($head | Where-Object { -not $_.Numbered }).Count -eq 0)
+            Column    = @($Plan.Value | Where-Object { $_.Block -eq $block.Number } | ForEach-Object { $Resolved.Value[$_.Body].Column })
         }
     }
 }
@@ -574,7 +674,12 @@ function Get-SpoWordHead {
 
         # Paragraph to the columns it shows.
         [Parameter(Mandatory)]
-        [hashtable]$Value
+        [hashtable]$Value,
+
+        # The column with the numbers, which a template that has no heading styles
+        # shows in its headings.
+        [Parameter()]
+        [string]$LevelBy = ''
     )
 
     $candidates = @(foreach ($node in $Unit) {
@@ -593,7 +698,22 @@ function Get-SpoWordHead {
     if ($found.Count -eq 0) {
         $by = 'ListLevel'
         $found = @($candidates | Where-Object { $null -ne $_.ListLevel -and $_.Numbered })
-        if (@($found | ForEach-Object { $_.ListLevel } | Sort-Object -Unique).Count -lt 2) { return }
+        if (@($found | ForEach-Object { $_.ListLevel } | Sort-Object -Unique).Count -lt 2) {
+            # No style says which line is a heading: the lines one after another
+            # that show the numbers are, the first for level 1, the next for level 2.
+            $run = [System.Collections.Generic.List[object]]::new()
+            if ($LevelBy) {
+                foreach ($candidate in $candidates) {
+                    if (@($Value[$candidate.Node]) -contains $LevelBy) { $run.Add($candidate); continue }
+                    if ($run.Count -gt 0) { break }
+                }
+            }
+            if ($run.Count -lt 2) { return }
+            for ($i = 0; $i -lt $run.Count; $i++) {
+                [pscustomobject]@{ Node = $run[$i].Node; Depth = $i + 1; Numbered = $run[$i].Numbered }
+            }
+            return
+        }
     }
 
     $levels = @($found | ForEach-Object { $_.$by } | Sort-Object -Unique)

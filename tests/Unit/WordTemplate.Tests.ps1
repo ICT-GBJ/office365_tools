@@ -142,6 +142,74 @@ Describe 'The placeholders of a template' {
         }
     }
 
+    It 'reads the columns that have to hold a value: <Body>' -ForEach @(
+        @{ Body = '#je Zeile; nur wo Anlagen'; Where = @('Anlagen') }
+        @{ Body = '#each row; only where Files, Day; sorted by Day'; Where = @('Files', 'Day') }
+        @{ Body = '#each row; level from No.'; Where = @() }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Body = $Body; Where = $Where } {
+            param($Body, $Where)
+            $read = ConvertFrom-SpoWordDirective -Body $Body
+            $read.Kind | Should -Be 'Start'
+            @($read.Where) | Should -Be $Where
+        }
+    }
+
+    It 'reads <Body> as <Kind>' -ForEach @(
+        @{ Body = '#wenn Beschluss'; Kind = 'If'; Condition = 'Beschluss'; Rows = $false }
+        @{ Body = '# if  Decision no.'; Kind = 'If'; Condition = 'Decision no.'; Rows = $false }
+        @{ Body = '#wenn Zeilen'; Kind = 'If'; Condition = 'Zeilen'; Rows = $true }
+        @{ Body = '#if rows'; Kind = 'If'; Condition = 'rows'; Rows = $true }
+        @{ Body = '#sonst'; Kind = 'Else'; Condition = ''; Rows = $false }
+        @{ Body = '#else'; Kind = 'Else'; Condition = ''; Rows = $false }
+        @{ Body = '/wenn'; Kind = 'EndIf'; Condition = ''; Rows = $false }
+        @{ Body = '/if'; Kind = 'EndIf'; Condition = ''; Rows = $false }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Body = $Body; Kind = $Kind; Condition = $Condition; Rows = $Rows } {
+            param($Body, $Kind, $Condition, $Rows)
+            $read = ConvertFrom-SpoWordDirective -Body $Body
+            $read.Kind | Should -Be $Kind
+            $read.Condition | Should -Be $Condition
+            $read.Rows | Should -Be $Rows
+        }
+    }
+
+    It 'keeps a condition in a block and one around a block' {
+        $plan = Get-TestPlan -Body (
+            (Get-TestParagraph '{{#if rows}}'),
+            (Get-TestParagraph '{{#each row; only where Files}}'),
+            (Get-TestParagraph '{{#if Decision}}'),
+            (Get-TestParagraph '{{Decision}}'),
+            (Get-TestParagraph '{{#else}}'),
+            (Get-TestParagraph 'none'),
+            (Get-TestParagraph '{{/if}}'),
+            (Get-TestParagraph '{{/each}}'),
+            (Get-TestParagraph '{{/if}}'))
+
+        $plan.Problem | Should -BeNullOrEmpty
+        $plan.Block[0].Where | Should -Be @('Files')
+        # The inner condition ends first.
+        @($plan.Condition | ForEach-Object { "$($_.Column)/$($_.Rows)/$($_.Block)" }) | Should -Be @('Decision/False/1', 'rows/True/0')
+        @($plan.Condition[1].Surrounds) | Should -Be @(1)
+        $plan.Directive.Count | Should -Be 7
+    }
+
+    It 'says <Case>' -ForEach @(
+        @{ Case = 'that a condition has no end'; Lines = '{{#each row}}', '{{#if Subject}}', '{{/each}}'; Message = "A condition begins and never ends: '{{#if Subject}}'*" }
+        @{ Case = 'that a condition has no beginning'; Lines = '{{#each row}}', '{{/if}}', '{{/each}}'; Message = "'{{/if}}' belongs to a condition that never began." }
+        @{ Case = 'that an else has no condition'; Lines = '{{#each row}}', '{{#else}}', '{{/each}}'; Message = "'{{#else}}' belongs to a condition that never began." }
+        @{ Case = 'that a condition has two elses'; Lines = '{{#each row}}', '{{#if Subject}}', '{{#else}}', '{{#else}}', '{{/if}}', '{{/each}}'; Message = "The condition '{{#if Subject}}' has two else markers." }
+        @{ Case = 'that a condition on a column stands outside a block'; Lines = '{{#if Subject}}', 'x', '{{/if}}'; Message = "'{{#if Subject}}' names a column but stands outside a block*" }
+        @{ Case = 'that a marker has to stand in a line of its own'; Lines = '{{#each row}}', 'x {{#if Subject}}', '{{Subject}}', '{{/if}}', '{{/each}}'; Message = "'{{#if Subject}}' has to stand in a line of its own*" }
+        @{ Case = 'that a condition on rows cannot stand in a block'; Lines = '{{#each row}}', '{{#if rows}}', '{{Subject}}', '{{/if}}', '{{/each}}'; Message = "'{{#if rows}}' asks whether a block has rows, so it cannot stand inside a block." }
+        @{ Case = 'that a condition on rows has no block'; Lines = '{{#if rows}}', 'x', '{{/if}}'; Message = "'{{#if rows}}' asks whether a block has rows, but no block stands*" }
+        @{ Case = 'that a condition reaches out of its block'; Lines = '{{#each row}}', '{{#if Subject}}', '{{/each}}', '{{/if}}'; Message = "'{{#if Subject}}' names a column but stands outside a block*" }
+    ) {
+        $plan = Get-TestPlan -Body @($Lines | ForEach-Object { Get-TestParagraph $_ })
+
+        @($plan.Problem) -join "`n" | Should -BeLike ($Message -replace '\{', '`{' -replace '\}', '`}')
+    }
+
     It 'says <Case>' -ForEach @(
         @{ Case = 'that a marker is unknown'; Lines = '{{#for row}}', '{{/each}}'; Message = "'{{#for row}}' is neither*" }
         @{ Case = 'that an option of a block is unknown'; Lines = '{{#each row; upside down}}', '{{/each}}'; Message = "*neither*" }
@@ -205,7 +273,7 @@ Describe 'The column a name means' {
             param($Column)
             $plan = [pscustomobject]@{
                 Value = @('Subject:HH:mm', 'Nobody', 'Twice' | ForEach-Object { [pscustomobject]@{ Body = $_ } })
-                Block = @(); Without = @()
+                Block = @(); Without = @(); Condition = @()
             }
 
             $resolved = Resolve-SpoWordPlan -Plan $plan -Column $Column
@@ -214,6 +282,22 @@ Describe 'The column a name means' {
             $resolved.Value['Subject:HH:mm'].Format | Should -Be 'HH:mm'
             $resolved.Problem[0] | Should -Be "The list has no column for: Nobody. The columns of the view are: Subject, Item no$([char]0x2026), Sub-Item."
             $resolved.Problem[1] | Should -BeLike 'Several columns are called: Twice.*'
+        }
+    }
+
+    It 'takes the columns of a filter and of a condition too' {
+        $plan = Get-TestPlan -Body (
+            (Get-TestParagraph '{{#each row; only where Subject, Nobody}}'), (Get-TestParagraph '{{#if Item no...}}'),
+            (Get-TestParagraph 'x'), (Get-TestParagraph '{{/if}}'), (Get-TestParagraph '{{/each}}'))
+
+        InModuleScope Office365Tools -Parameters @{ Plan = $plan; Column = $script:Column } {
+            param($Plan, $Column)
+            $resolved = Resolve-SpoWordPlan -Plan $Plan -Column $Column
+
+            @($resolved.Where[1]) | Should -Be @('Title')
+            $resolved.Condition[1] | Should -Be 'field_2'
+            $resolved.Problem[0] | Should -BeLike 'The list has no column for: Nobody.*'
+            @(Get-SpoWordNamedColumn -Resolved $resolved) | Should -Be @('Title', 'field_2')
         }
     }
 }

@@ -82,6 +82,7 @@ function Show-TemplatePlan {
         Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.Block' (@($block.Column) -join ', ')))
         if ($block.LevelBy -and $block.Level -gt 1) { Write-Host ('      ' + (Get-LauncherString 'ListPdf.Word.Plan.Levels' $block.LevelBy)) }
         if (@($block.SortBy).Count -gt 0) { Write-Host ('      ' + (Get-LauncherString 'ListPdf.Word.Plan.Sorted' (@($block.SortBy) -join ', '))) }
+        if (@($block.Where).Count -gt 0) { Write-Host ('      ' + (Get-LauncherString 'ListPdf.Word.Plan.Where' (@($block.Where) -join ', '))) }
     }
     if (@($Draft.Outside).Count -gt 0) { Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.Outside' (@($Draft.Outside) -join ', '))) }
     if (@($Draft.LeftOut).Count -gt 0) { Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.LeftOut' (@($Draft.LeftOut) -join ', '))) }

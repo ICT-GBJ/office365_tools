@@ -20,9 +20,10 @@ function Get-SpoWordNumber {
     [pscustomobject]@{ Number = $groups -join '.'; Depth = $groups.Count }
 }
 
-# The rows of a block in writing order, each with its level: sorted by the
-# columns the block names, or else by its numbers, or else as they come. An item
-# that has sub-items but no row of its own gets a stand-in, which needs a title.
+# The rows of a block in writing order, each with its level: those that hold a
+# value in the columns it asks for, sorted by the columns the block names, or
+# else by its numbers, or else as they come. An item that has sub-items but no
+# row of its own gets a stand-in, which needs a title.
 function Get-SpoWordRowOrder {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -40,7 +41,17 @@ function Get-SpoWordRowOrder {
 
         # How many levels the block has.
         [Parameter()]
-        [int]$Deepest = 1
+        [int]$Deepest = 1,
+
+        # Columns that have to hold a value, or the row is not written.
+        [Parameter()]
+        [string[]]$Where = @(),
+
+        [Parameter()]
+        [string[]]$RichText = @(),
+
+        [Parameter()]
+        [string]$DateFormat = 'yyyy-MM-dd'
     )
 
     if ($Row.Count -eq 0) { return }
@@ -52,6 +63,14 @@ function Get-SpoWordRowOrder {
     $by = @($SortBy | Where-Object { $_ })
     if ($by.Count -eq 0 -and $LevelBy) { $by = @($LevelBy) }
     $sorted = if ($by.Count -gt 0) { @(Get-SpoSortedRow -Row $Row -By $by) } else { $Row }
+
+    $needed = @($Where | Where-Object { $_ })
+    if ($needed.Count -gt 0) {
+        $sorted = @($sorted | Where-Object {
+                $record = $_
+                @($needed | Where-Object { -not (Get-SpoWordValue -Record $record -Column $_ -DateFormat $DateFormat -RichText $RichText).Text }).Count -eq 0
+            })
+    }
 
     $number = { param($Record) (Get-SpoWordNumber -Value $Record.PSObject.Properties[$LevelBy]?.Value).Number }
     $numbered = @{}

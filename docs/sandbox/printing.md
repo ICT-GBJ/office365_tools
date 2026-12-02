@@ -320,8 +320,15 @@ error.
 
 The lines between the markers are the pattern for each row, so the template does
 the layout. With `level from` naming a column of numbers such as `4` and `4.1`,
-heading styles (or the levels of a numbered list) choose the heading each row is
-written with.
+heading styles (or the levels of a numbered list, or else the lines that show the
+number one after another) choose the heading each row is written with. Rows that
+follow each other with the same number share the heading, which is written once.
+
+`only where Column` makes a block take only the rows that have a value in the
+column, and `{{#if Column}}`, `{{#else}}` and `{{/if}}` pick lines by whether the
+row has one. `{{#if rows}}` around a block writes what stands there, such as a
+heading, only where the block has rows. A row that no block takes is left out, as
+the template says, and is not looked for in the PDF.
 
 ## Requirements and limits
 

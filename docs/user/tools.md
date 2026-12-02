@@ -134,10 +134,24 @@ Each line keeps the style you give it, so the layout and the numbering stay your
 | `{{#each row}}` ... `{{/each}}` | Repeats the lines between them for every row. In a table, put the first in the first cell and the second in the last cell of a row, and the row repeats. |
 | `{{#each row; level from Item no.}}` | A number such as `4` or `4.1` chooses the heading: `4` gets the line in Heading 1, `4.1` the one in Heading 2. Headings that follow each other share the lines below them. |
 | `{{#each row; sorted by Day, Subject}}` | Sorts the rows. Without it they come by their number, or else as the view has them. |
+| `{{#each row; only where Files}}` | Writes only the rows that have a value in that column, such as the rows with an attachment. |
+| `{{#if Status}}` ... `{{#else}}` ... `{{/if}}` | Inside a block: the lines before `{{#else}}` are written for a row that has a value in that column, the lines after it for a row that has none. `{{#else}}` can be left out. |
+| `{{#if rows}}` ... `{{/if}}` | Around a block: what stands there, such as a heading, is written only if the block has rows. |
 | `{{#without Created, Modified}}` | Leaves these columns out of the document. |
 
-In German the words are `{{#je Zeile; Ebene aus ...; sortiert nach ...}}`,
-`{{/je}}` and `{{#ohne ...}}`; both work in any language of the tools.
+In German the words are `{{#je Zeile; Ebene aus ...; sortiert nach ...; nur wo ...}}`,
+`{{/je}}`, `{{#wenn ...}}`, `{{#sonst}}`, `{{/wenn}}`, `Zeilen` and `{{#ohne ...}}`;
+both work in any language of the tools.
+
+Each of `{{#if}}`, `{{#else}}` and `{{/if}}` stands in a line of its own. An item
+that has several rows in the list, such as one line of minutes each, gets its
+heading once: the rows follow each other with the same number, and the lines
+below the heading are written for each of them. A value that the
+heading shows differently in a later row is written below that row's lines.
+
+A template needs no heading styles for `level from`: where its lines show the
+number one after another, they are the headings, the first line for level 1 and
+the next for level 2.
 
 - **Empty values leave nothing behind.** A line whose placeholders are all empty
   for a row is left out, such as the line of a result where there is none. A
