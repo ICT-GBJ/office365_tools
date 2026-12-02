@@ -15,8 +15,9 @@
       {{#if Files is not n/a}}
       {{#if rows}} ... {{/if}} what stands around a block, only if it has rows
       {{#without Created}}     a column that is not to be in the document
+      {{#empty n/a}}           a text that stands for no value, in every column
 
-    In German: #je Zeile, Ebene aus, sortiert nach, nur wo, /je, #wenn, ist, ist
+    In German: #leer, #je Zeile, Ebene aus, sortiert nach, nur wo, /je, #wenn, ist, ist
     nicht, #sonst, /wenn, Zeilen and #ohne.
 
     A column is named by its heading or its internal name. Nothing here knows
@@ -102,9 +103,30 @@ function ConvertFrom-SpoWordDirective {
         $names = $Matches['names']
         $result.Name = & $split $names $(if ($names.Contains(';')) { ';' } else { ',' })
     }
+    elseif ($said -match '^#\s*(leer|empty)\s+(?<values>.+)$') {
+        $result.Kind = 'Empty'
+        # A semicolon where a text holds a comma.
+        $values = $Matches['values']
+        $result.Name = @(& $split $values $(if ($values.Contains(';')) { ';' } else { ',' }) | ForEach-Object { Get-SpoWordUnquoted -Text $_ } | Where-Object { $_ })
+    }
     elseif ($said -match '^[#/]' -or -not $said) { $result.Kind = 'Unknown' }
 
     [pscustomobject]$result
+}
+
+# A text without the quotes that stand around the whole of it, straight or curly.
+function Get-SpoWordUnquoted {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Text
+    )
+
+    $said = $Text.Trim()
+    if ($said -match '^(?:"(?<q>.*)"|''(?<q>.*)''|[\u201C\u201E](?<q>.*)[\u201C\u201D]|[\u2018\u201A](?<q>.*)[\u2018\u2019])$') { return $Matches['q'] }
+    return $said
 }
 
 # The ways a condition can be read as a column and what its value is or is not,
@@ -122,9 +144,7 @@ function Get-SpoWordComparison {
     foreach ($match in [regex]::Matches($Text, '(?<=\S)\s+(?<is>ist\s+nicht|is\s+not|ist|is)\s+(?=\S)', 'IgnoreCase')) {
         $column = $Text.Substring(0, $match.Index).Trim()
         $value = $Text.Substring($match.Index + $match.Length).Trim()
-        if ($value -match '^(?:"(?<q>.*)"|''(?<q>.*)''|[\u201C\u201E](?<q>.*)[\u201C\u201D]|[\u2018\u201A](?<q>.*)[\u2018\u2019])$') {
-            $value = $Matches['q']
-        }
+        $value = Get-SpoWordUnquoted -Text $value
         [pscustomobject]@{
             Column   = $column
             Operator = $(if ($match.Groups['is'].Value -match 'nicht|not') { 'IsNot' } else { 'Is' })
@@ -255,6 +275,7 @@ function Get-SpoWordPlan {
     $blocks = [System.Collections.Generic.List[object]]::new()
     $values = [System.Collections.Generic.List[object]]::new()
     $without = [System.Collections.Generic.List[string]]::new()
+    $empty = [System.Collections.Generic.List[string]]::new()
     $directives = [System.Collections.Generic.List[object]]::new()
     $problems = [System.Collections.Generic.List[string]]::new()
     $short = { param([string]$Text) $one = ($Text -replace '\s+', ' ').Trim(); if ($one.Length -gt 60) { $one.Substring(0, 57) + '...' } else { $one } }
@@ -290,6 +311,9 @@ function Get-SpoWordPlan {
                 $directives.Add($paragraph)
                 if ($item.Kind -eq 'Without') {
                     foreach ($column in $item.Name) { $without.Add($column) }
+                }
+                elseif ($item.Kind -eq 'Empty') {
+                    foreach ($text in $item.Name) { $empty.Add($text) }
                 }
                 elseif ($name -ne 'word/document.xml') {
                     $problems.Add((Get-O365String 'Word.Template.MarkerOutsideText' $written))
@@ -370,6 +394,7 @@ function Get-SpoWordPlan {
         Block     = $blocks.ToArray()
         Value     = $values.ToArray()
         Without   = $without.ToArray()
+        Empty     = @($empty | Select-Object -Unique)
         Condition = $conditions
         Directive = $directives.ToArray()
         Problem   = @($problems | Select-Object -Unique)

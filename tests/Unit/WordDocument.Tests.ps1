@@ -487,6 +487,68 @@ Describe 'Writing a list into a document' {
         $written.Missing | Should -BeNullOrEmpty
     }
 
+    It 'takes a text the document names as no value in every column' {
+        $make = {
+            param($Nr, $Title, $Notes, $Decision, $Owner)
+            $row = $script:Rows[1].PSObject.Copy()
+            $row.Nr = $Nr; $row.Title = $Title; $row.Notes = $Notes; $row.Decision = $Decision; $row.Owner = $Owner
+            $row
+        }
+        $none = [pscustomobject]@{ LookupValue = 'N/A'; Email = 'x@example.org' }
+        $rows = @(
+            & $make '1' 'First' '<p>N/A</p>' 'n/a' $null
+            & $make '2' 'Second' '<p>real</p>' 'Paid' $script:Rows[1].Owner
+            & $make '3' 'Third' '' ' N/A ' $none
+            & $make '4' 'Fourth' '' 'n/a yet' $null
+        )
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Marked|{{Decision}}', 'Note|{{Notes}}',
+        'Reference|{{Nr}}{tab}{{Owner}}', 'Note|{{/each}}', 'Note|{{#empty n/a}}', 'Note|{{#without Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template -Row $rows
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @(
+            'Head1|First', 'Reference|1'
+            'Head1|Second', 'Marked|Paid', 'Note|real', 'Reference|2>Alex Example'
+            'Head1|Third', 'Reference|3'
+            'Head1|Fourth', 'Marked|n/a yet', 'Reference|4'
+        )
+        $written.Missing | Should -BeNullOrEmpty
+        # What stands for no value is not looked for in the PDF.
+        $written.Cell.Text | Should -Not -Contain 'n/a'
+        $written.Cell.Text | Should -Not -Contain 'N/A'
+        $written.Cell.Text | Should -Contain 'n/a yet'
+    }
+
+    It 'asks a condition and a filter whether there is a value, as the document says' {
+        $make = {
+            param($Title, $Decision)
+            $row = $script:Rows[1].PSObject.Copy()
+            $row.Title = $Title; $row.Decision = $Decision
+            $row
+        }
+        $template = New-TestTemplate -Line 'Note|{{#each row; only where Decision}}', 'Head1|{{Subject}}', 'Note|{{#if Decision}}',
+        'Marked|{{Decision}}', 'Note|{{#else}}', 'Reference|none', 'Note|{{/if}}', 'Note|{{/each}}',
+        'Note|{{#empty n/a}}', 'Note|{{#without Nr, Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template -Row @((& $make 'First' 'n/a'), (& $make 'Second' 'Paid'), (& $make 'Third' 'N/A'))
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Head1|Second', 'Marked|Paid')
+        $written.Missing | Should -BeNullOrEmpty
+    }
+
+    It 'writes a text as it is where the document names none, and a later write does not remember one' {
+        $row = $script:Rows[1].PSObject.Copy()
+        $row.Decision = 'n/a'
+        $marked = New-TestTemplate -Line 'Note|{{#each row}}', 'Marked|{{Decision}}', 'Note|{{/each}}', 'Note|{{#empty n/a}}',
+        'Note|{{#without Nr, Title, Notes, Owner, Meeting, Extra, Day}}'
+        $plain = New-TestTemplate -Line 'Note|{{#each row}}', 'Marked|{{Decision}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Title, Notes, Owner, Meeting, Extra, Day}}'
+
+        # Nothing is left of the block, but a document ends with a paragraph.
+        Get-TestWordParagraph -Path (Write-TestList -Template $marked -Row $row).Path | Should -Be @('Note|')
+        Get-TestWordParagraph -Path (Write-TestList -Template $plain -Row $row).Path | Should -Be @('Marked|n/a')
+    }
+
     It 'writes what surrounds a block only where the block has rows' -ForEach @(
         @{ Where = 'Decision'; Expected = @('Head1|Decisions', 'Note|Invoice', 'Note|Party', 'Note|end') }
         @{ Where = 'Extra'; Expected = @('Note|end') }
@@ -718,6 +780,13 @@ Describe 'Get-SpoTemplateDraft' {
         # Item 10 has no decision: there is no item 3 for it, and so no stand-in.
         $draft.Parent | Should -Be @('3')
         $draft.Row.Count | Should -Be 3
+    }
+
+    It 'says which texts the document counts as no value' {
+        $template = New-TestTemplate -Line 'Note|{{#empty n/a}}', 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}'
+
+        (Get-SpoTemplateDraft -Library Duties -Path $template).Empty | Should -Be @('n/a')
+        (Get-SpoTemplateDraft -Library Duties -Path $script:Template).Empty | Should -BeNullOrEmpty
     }
 
     It 'says that a column the document leaves out is not in the view, and goes on' {

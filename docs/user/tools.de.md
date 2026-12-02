@@ -150,11 +150,12 @@ deine.
 | `{{#wenn Status}}` ... `{{#sonst}}` ... `{{/wenn}}` | In einem Block: Die Zeilen vor `{{#sonst}}` werden für eine Zeile der Liste geschrieben, die in dieser Spalte einen Wert hat, die Zeilen danach für eine ohne Wert. `{{#sonst}}` kann wegfallen. |
 | `{{#wenn Status ist beschlossen}}` ... `{{#sonst}}` ... `{{/wenn}}` | Dasselbe, aber nach dem Text des Werts gefragt: Die Zeilen vor `{{#sonst}}` werden für eine Zeile geschrieben, deren Wert dieser Text ist. `{{#wenn Anlagen ist nicht n/a}}` gilt für eine Zeile, deren Wert nicht dieser Text ist; eine Zeile ohne Wert ist er auch nicht. Gross- und Kleinschreibung und zusätzliche Leerzeichen zählen nicht, Anführungszeichen um den Text sind freiwillig. |
 | `{{#wenn Zeilen}}` ... `{{/wenn}}` | Um einen Block herum: Was dort steht, etwa eine Überschrift, wird nur geschrieben, wenn der Block Zeilen hat. |
+| `{{#leer n/a}}` | Ein Text, der in jeder Spalte für «kein Wert» steht. Ein Wert, der genau dieser Text ist, gilt als leer: Er wird nicht geschrieben, eine Zeile, in der nur solche Werte stehen, fällt weg, `{{#wenn Spalte}}` und `nur wo` sehen ihn als leer, und das PDF wird nicht danach durchsucht. Gross- und Kleinschreibung, zusätzliche Leerzeichen und die Art des Bindestrichs zählen nicht. Mehrere Texte trennst du mit `;`. |
 | `{{#ohne Erstellt, Geändert}}` | Lässt diese Spalten im Dokument weg. Eine Spalte, die die Ansicht nicht hat, wird ohnehin nicht gedruckt: Das Tool sagt es und macht weiter. |
 
 Auf Englisch heissen die Wörter `{{#each row; level from ...; sorted by ...; only where ...}}`,
 `{{/each}}`, `{{#if ...}}` (mit `is` und `is not` für einen Vergleich), `{{#else}}`,
-`{{/if}}`, `rows` und `{{#without ...}}`; beide gelten in jeder Sprache der Tools.
+`{{/if}}`, `rows`, `{{#empty ...}}` und `{{#without ...}}`; beide gelten in jeder Sprache der Tools.
 
 `{{#wenn}}`, `{{#sonst}}` und `{{/wenn}}` stehen je in einer eigenen Zeile. Hat ein
 Punkt mehrere Zeilen in der Liste, etwa je eine Zeile des Protokolls, bekommt er

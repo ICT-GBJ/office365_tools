@@ -13,6 +13,9 @@
     row; a numbered heading of a level stays, because Word counts it. Whatever
     stands outside a block takes each value of the list once.
 
+    A text that {{#empty}} names stands for no value in every column: it is not
+    written, no line is kept for it, and it is not looked for in the PDF.
+
     "only where" makes a block take only the rows that have a value in the
     columns named. A condition may ask for the text of the value instead, "is" or
     "is not". Rows that follow each other with the same number have the
@@ -95,6 +98,7 @@ function Write-SpoWordList {
 
     $body = $Document.Part['word/document.xml']
     $script:SpoWordLinkTarget = $Document
+    Initialize-SpoWordEmptyMark -Mark $Plan.Empty
     $cells = [System.Collections.Generic.List[object]]::new()
     $written = [System.Collections.Generic.HashSet[string]]::new()
     $appended = [System.Collections.Generic.List[string]]::new()
@@ -375,6 +379,7 @@ function Write-SpoWordList {
             -RichText $RichText -Format $format -DateFormat $DateFormat -Only @($taken) |
             ForEach-Object { [pscustomobject]@{ Row = $_.Row; Column = & $heading $_.Column; Text = $_.Text } })
     $known = [System.Collections.Generic.HashSet[string]]::new([string[]]@($expected | ForEach-Object { "$($_.Row)|$($_.Column)|$($_.Text)" }))
+    Initialize-SpoWordEmptyMark -Mark @()
 
     [pscustomobject]@{
         Path      = $full
@@ -385,6 +390,35 @@ function Write-SpoWordList {
         # The links the document holds, which the PDF has to have too.
         Link      = @($Document.Link.Keys | ForEach-Object { [pscustomobject]@{ Href = $_ } })
     }
+}
+
+# The texts the document says stand for no value, as they are compared.
+$script:SpoWordEmptyMark = @()
+
+function Initialize-SpoWordEmptyMark {
+    [CmdletBinding()]
+    param(
+        [Parameter()]
+        [AllowEmptyCollection()]
+        [string[]]$Mark = @()
+    )
+
+    $script:SpoWordEmptyMark = @($Mark | Where-Object { $_ } | ForEach-Object { ConvertTo-SpoPlaceholderName -Text $_ })
+}
+
+# Whether a text is one the document says stands for no value: the same text,
+# whatever its case, spaces and dashes.
+function Test-SpoWordEmptyMark {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Text
+    )
+
+    if ($script:SpoWordEmptyMark.Count -eq 0 -or -not $Text.Trim()) { return $false }
+    return $script:SpoWordEmptyMark -contains (ConvertTo-SpoPlaceholderName -Text $Text)
 }
 
 # The value of one column of a row, as text and, for rich text, as paragraphs.
@@ -414,6 +448,11 @@ function Get-SpoWordValue {
 
     $text = if ($Format -and $value -is [System.IFormattable]) { $value.ToString($Format, [cultureinfo]::CurrentCulture) }
     else { ConvertTo-SpoCellText -Value $value -DateFormat $DateFormat -Html:$rich }
+
+    # What the document says stands for no value is none.
+    if (Test-SpoWordEmptyMark -Text "$text") {
+        return [pscustomobject]@{ Text = ''; Paragraph = @(); Piece = @(); HasLink = $false }
+    }
 
     # Rich text has paragraphs, and a Hyperlink column the one a link makes.
     $paragraph = @(

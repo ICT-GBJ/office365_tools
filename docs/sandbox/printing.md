@@ -314,6 +314,10 @@ PDF. The document given is not changed.
 
 Every value of every column of the view ends up in the result. A column the
 document names nowhere is written below each item, and the export warns of it;
+`{{#empty Text}}` names a text that stands for no value in every column, such as the
+mark a list uses for "nothing": a value that is exactly it is not written, keeps no
+line and is not looked for in the PDF (the draft has it as `Empty`), which is the
+one case where a value of the list is left out on purpose.
 `{{#without Column}}` names the columns that are not wanted; one the view does not
 have is only reported (`Absent` of the draft), since it is not written anyway. The PDF is searched
 for every value as the list holds it, so one that got lost on the way is an

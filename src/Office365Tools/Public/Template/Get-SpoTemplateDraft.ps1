@@ -28,8 +28,9 @@
                                and else those after {{#else}}
       {{#if rows}} ... {{/if}} what stands around a block, only if it has rows
       {{#without Created}}     a column that is not to be in the document
+      {{#empty n/a}}           a text that stands for no value, in every column
 
-    In German: {{#je Zeile}}, {{/je}}, "Ebene aus", "sortiert nach", "nur wo",
+    In German: {{#leer}}, {{#je Zeile}}, {{/je}}, "Ebene aus", "sortiert nach", "nur wo",
     {{#wenn}}, {{#sonst}}, {{/wenn}}, "Zeilen" and {{#ohne}}.
 .PARAMETER Library
     Title, URL name, or GUID of the list.
@@ -44,8 +45,9 @@
     RowCount, Column, Header, RichText, Field (every column a placeholder can
     name), Read (the columns read), Block (the columns, levels, sort and filter
     of each block), Outside, Below, LeftOut, Parent (numbers that need a title),
-    Unfilled, Warning and Absent (columns the document leaves out that the view
-    does not have, which is no fault).
+    Unfilled, Warning, Absent (columns the document leaves out that the view
+    does not have, which is no fault) and Empty (the texts that stand for no
+    value).
 .EXAMPLE
     $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path ./Letter.docx
     $draft | Format-List Block, Below, Parent, Unfilled
@@ -113,11 +115,13 @@ function Get-SpoTemplateDraft {
         }
     }
 
+    Initialize-SpoWordEmptyMark -Mark $plan.Empty
     $parents = foreach ($block in ($blocks | Where-Object { $_.LevelBy -and $_.Deepest -gt 1 })) {
         Get-SpoWordRowOrder -Row $rows -LevelBy $block.LevelBy -SortBy $block.SortBy -Deepest $block.Deepest `
             -Where $block.Where -RichText $selection.RichText |
             Where-Object { $null -eq $_.Row } | ForEach-Object { $_.Number }
     }
+    Initialize-SpoWordEmptyMark -Mark @()
 
     [pscustomobject]@{
         PSTypeName = 'Office365Tools.TemplateDraft'
@@ -144,6 +148,7 @@ function Get-SpoTemplateDraft {
         Below      = @($placement.Unplaced | ForEach-Object { & $heading $_ })
         LeftOut    = @($resolved.Without | ForEach-Object { & $heading $_ })
         Absent     = $absent
+        Empty      = @($plan.Empty)
         Parent     = @($parents | Select-Object -Unique)
         Unfilled   = @(Get-SpoWordUnfilled -Document $document)
         Warning    = $warnings.ToArray()

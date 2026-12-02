@@ -86,6 +86,7 @@ function Show-TemplatePlan {
     }
     if (@($Draft.Outside).Count -gt 0) { Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.Outside' (@($Draft.Outside) -join ', '))) }
     if (@($Draft.LeftOut).Count -gt 0) { Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.LeftOut' (@($Draft.LeftOut) -join ', '))) }
+    if (@($Draft.Empty).Count -gt 0) { Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.Empty' (@($Draft.Empty) -join ', '))) }
     if (@($Draft.Absent).Count -gt 0) { Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.Absent' (@($Draft.Absent) -join ', '))) -ForegroundColor Gray }
     if (@($Draft.Below).Count -gt 0) {
         Write-Host ('    ' + (Get-LauncherString 'ListPdf.Word.Plan.Below' (@($Draft.Below) -join ', '))) -ForegroundColor Yellow

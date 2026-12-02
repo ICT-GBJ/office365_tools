@@ -197,6 +197,31 @@ Describe 'The placeholders of a template' {
         }
     }
 
+    It 'reads <Body> as the texts that stand for no value' -ForEach @(
+        @{ Body = '#leer n/a'; Expected = @('n/a') }
+        @{ Body = '#empty n/a; none'; Expected = @('n/a', 'none') }
+        @{ Body = '#empty "n/a", none'; Expected = @('n/a', 'none') }
+        @{ Body = '#leer "a, b"; c'; Expected = @('a, b', 'c') }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Body = $Body; Expected = $Expected } {
+            param($Body, $Expected)
+            $read = ConvertFrom-SpoWordDirective -Body $Body
+
+            $read.Kind | Should -Be 'Empty'
+            @($read.Name) | Should -Be $Expected
+        }
+    }
+
+    It 'collects the texts that stand for no value from the whole document, and takes the line away' {
+        $plan = Get-TestPlan -Body (
+            (Get-TestParagraph '{{#empty n/a}}'), (Get-TestParagraph '{{#each row}}'), (Get-TestParagraph '{{Subject}}'),
+            (Get-TestParagraph '{{/each}}')) -Header '{{#leer none}}'
+
+        $plan.Problem | Should -BeNullOrEmpty
+        $plan.Empty | Should -Be @('n/a', 'none')
+        $plan.Directive.Count | Should -Be 4
+    }
+
     It 'keeps a condition in a block and one around a block' {
         $plan = Get-TestPlan -Body (
             (Get-TestParagraph '{{#if rows}}'),
