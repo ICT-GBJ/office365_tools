@@ -103,59 +103,83 @@ cannot be printed.
 ### A Word template of your own
 
 The list can fill a Word template, such as the one your minutes or your letters
-are written with. The tool knows nothing about your template or your list: you
-say once what goes where. Making the PDF needs Word on your computer.
+are written with. You write into the template where the list goes. The tool makes
+a new document from it, you fill in what only you know in Word, and the tool then
+writes the list into your document and makes the PDF. It knows nothing about your
+template or your list. Making the PDF needs Word on your computer.
 
-**What a template has to mark.** The tool can only fill places the template
-marks:
+#### Prepare the template once
 
-| Mark it in Word with | The tool can put there |
+Type **placeholders** where values of the list should appear: the heading of a
+column between double braces, exactly as the view shows it, such as
+`{{Subject}}`. The lines that repeat for each row go between a line with
+`{{#each row}}` and a line with `{{/each}}`:
+
+```text
+{{#each row; level from Item no.}}
+{{Subject}}                          style Heading 1
+{{Subject}}                          style Heading 2
+{{Text}}                             style of your text
+{{Result}}                           style of your results
+{{Item no.}}   [tab]   {{Owner}}     style of your reference line
+{{/each}}
+```
+
+Each line keeps the style you give it, so the layout and the numbering stay yours.
+
+| You write | The tool does |
 |---|---|
-| A content control with a title (Developer tab) | A column, an answer you type, today's date, or the template's text |
-| A bookmark around lines (Insert, Bookmark) | Lines repeated for each row of the list or for entries you type; single lines asked each time |
-| A bookmark across cells of a table row | The row, repeated |
+| `{{Subject}}` | Writes the value of that column. A column can be named by its heading or its internal name. |
+| `{{Day:dd.MM.yyyy}}` | Writes a date in that format. Without one, dates are written as Windows writes a short date. |
+| `{{#each row}}` ... `{{/each}}` | Repeats the lines between them for every row. In a table, put the first in the first cell and the second in the last cell of a row, and the row repeats. |
+| `{{#each row; level from Item no.}}` | A number such as `4` or `4.1` chooses the heading: `4` gets the line in Heading 1, `4.1` the one in Heading 2. Headings that follow each other share the lines below them. |
+| `{{#each row; sorted by Day, Subject}}` | Sorts the rows. Without it they come by their number, or else as the view has them. |
+| `{{#without Created, Modified}}` | Leaves these columns out of the document. |
 
-**The run.**
+In German the words are `{{#je Zeile; Ebene aus ...; sortiert nach ...}}`,
+`{{/je}}` and `{{#ohne ...}}`; both work in any language of the tools.
+
+- **Empty values leave nothing behind.** A line whose placeholders are all empty
+  for a row is left out, such as the line of a result where there is none. A
+  tab left at the end of a line goes too. A numbered heading stays, because Word
+  counts it.
+- **Outside the block** a placeholder is written once, also in a header or footer:
+  `{{Meeting}}` takes the value the rows have, or each of them when they differ.
+- **What you fill in by hand** stays as normal Word text or as content controls
+  (Developer tab). The tool does not touch it.
+- A text with **paragraphs and bold words** keeps them when its placeholder is
+  alone in its line.
+
+#### The run
 
 1. Choose the Word template and paste its address: the address bar of the
    browser, the file's own address, or a path on your computer. A *Copy link*
-   sharing link cannot be opened. The address is not saved.
-2. The first time, the tool asks **where the rows of the list go**: into which
-   section, or to the end of the document. A section is a part of the template
-   with a bookmark. Then which of its headings show one item, typed as the
-   numbers Word shows, such as `6-7` (it proposes them when the template shows an
-   item more than once),
-   which column holds numbers such as 4 and 4.1, and for **each column** where it
-   goes: into one of those lines, below each item under its name (Enter), or
-   nowhere. You do not have to change your template for this: its bookmarks are
-   the sections.
-3. Then it lists the places of the template and where each column ends up. A
-   field named like a column takes that column; every other field is asked for.
-   Type the number of a place to change it, `l` to choose again where the list
-   goes, and press Enter when done. For other sections, say which lines repeat
-   and what each of their parts takes (a part is what a tab stop separates, or a
-   cell of a table row), or which lines to ask about. An item that only has
-   sub-items is given a heading whose title you are asked for.
-4. Your choices are saved for this template and list and offered the next time.
-5. Answer the questions of the run; Enter keeps what is shown. For entries you
-   type, leave the first part empty to stop.
+   sharing link cannot be opened. `<Template>` in `list-to-pdf.xml` names it once
+   and for all.
+2. The tool reads the template and the view and says what it will do: which
+   columns repeat, which are written once, and which the template does not name.
+   If a placeholder names no column, it says so, lists the columns you can use and
+   asks for the template again.
+3. It makes a **new document** from the template, beside where the PDF goes, and
+   opens it in Word. Fill in the fields and empty lines, leave the placeholders as
+   they are, save and close it. Then press Enter. If a field is still empty, the
+   tool asks whether to go on. `q` stops; the document stays.
+4. Where the list holds only sub-items of an item, such as `4.1` without `4`, you
+   are asked for its title.
+5. The tool writes the list into a copy of your document and makes the PDF. That
+   filled copy is kept beside the PDF, so you can still change it in Word. Your
+   document stays as you saved it: run the tool again with its path as the
+   template to write the current list into it once more.
 
-The saved choices are XML files in
-`%LOCALAPPDATA%\gbj\office365_tools\mappings`. You never have to write one; a
-colleague can be given a copy. They name your list's columns, so keep them with
-your own files. When the template or the view changes, the tool says what no
-longer fits and asks for it again.
+**Nothing of the list gets lost.** Every value of every column of the view is in
+the document, unless the template leaves the column out with `{{#without}}`: a
+column the template names nowhere is written below each item under its name, and
+the tool says so before you fill in anything. The finished PDF is then searched
+for every value, taken from the list itself. If one is missing, the tool says
+which and tells you not to rely on the file.
 
-**Nothing of the list gets lost.** Every value of every column of the view is
-in the document, unless you chose to leave the column out: a column without a
-place of its own is written below its item, and the tool names it. The finished
-PDF is then searched for every value, taken from the list itself. If one is
-missing, the tool says which and tells you not to rely on the file.
-
-The columns offered are those of the view. The template decides the layout and
-the numbering; where Word numbers a heading otherwise than the list, the tool
-says so. Links in rich text become plain text, and a picture becomes its
-description.
+Where Word numbers a heading otherwise than the list does, the tool says so. Links
+in rich text become plain text, and a picture becomes its description.
 
 ## The Upload checker (double-click)
 

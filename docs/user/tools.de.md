@@ -112,61 +112,90 @@ darf, kann nicht gedruckt werden.
 ### Eine eigene Word-Vorlage
 
 Die Liste kann eine Word-Vorlage ausfüllen, etwa jene, mit der du Protokolle oder
-Briefe schreibst. Das Tool weiss nichts über deine Vorlage oder deine Liste: Du
-sagst einmal, was wohin kommt. Für das PDF braucht es Word auf deinem Computer.
+Briefe schreibst. In die Vorlage schreibst du, wohin die Liste kommt. Das Tool
+erstellt daraus ein neues Dokument, du füllst in Word aus, was nur du weisst, und
+dann schreibt das Tool die Liste in dein Dokument und macht das PDF. Es weiss
+nichts über deine Vorlage oder deine Liste. Für das PDF braucht es Word auf
+deinem Computer.
 
-**Was die Vorlage markieren muss.** Das Tool kann nur Stellen ausfüllen, die die
-Vorlage markiert:
+#### Die Vorlage einmal vorbereiten
 
-| In Word markieren mit | Das Tool kann dort einsetzen |
+Tippe **Platzhalter** dort, wo Werte der Liste stehen sollen: die Überschrift
+einer Spalte zwischen doppelten geschweiften Klammern, genau wie die Ansicht sie
+zeigt, etwa `{{Betreff}}`. Die Zeilen, die sich für jede Zeile der Liste
+wiederholen, stehen zwischen einer Zeile mit `{{#je Zeile}}` und einer mit
+`{{/je}}`:
+
+```text
+{{#je Zeile; Ebene aus Nummer}}
+{{Betreff}}                          Formatvorlage Überschrift 1
+{{Betreff}}                          Formatvorlage Überschrift 2
+{{Text}}                             Formatvorlage deines Textes
+{{Ergebnis}}                         Formatvorlage deiner Ergebnisse
+{{Nummer}}   [Tab]   {{Zuständig}}   Formatvorlage deiner Verweiszeile
+{{/je}}
+```
+
+Jede Zeile behält ihre Formatvorlage, Gestaltung und Nummerierung bleiben also
+deine.
+
+| Du schreibst | Das Tool macht |
 |---|---|
-| Inhaltssteuerelement mit Titel (Registerkarte Entwicklertools) | Eine Spalte, eine Antwort von dir, das heutige Datum oder den Text der Vorlage |
-| Textmarke um Zeilen (Einfügen, Textmarke) | Zeilen, die sich für jede Zeile der Liste oder für erfasste Einträge wiederholen; einzelne Zeilen, nach denen jedes Mal gefragt wird |
-| Textmarke über Zellen einer Tabellenzeile | Die Zeile, wiederholt |
+| `{{Betreff}}` | Schreibt den Wert dieser Spalte. Eine Spalte nennst du mit ihrer Überschrift oder ihrem internen Namen. |
+| `{{Datum:dd.MM.yyyy}}` | Schreibt ein Datum in diesem Format. Ohne Angabe steht es so, wie Windows ein kurzes Datum schreibt. |
+| `{{#je Zeile}}` ... `{{/je}}` | Wiederholt die Zeilen dazwischen für jede Zeile der Liste. In einer Tabelle setzt du das erste in die erste und das zweite in die letzte Zelle einer Zeile, dann wiederholt sich die Tabellenzeile. |
+| `{{#je Zeile; Ebene aus Nummer}}` | Eine Nummer wie `4` oder `4.1` wählt die Überschrift: `4` bekommt die Zeile in Überschrift 1, `4.1` die in Überschrift 2. Überschriften, die direkt aufeinander folgen, teilen sich die Zeilen darunter. |
+| `{{#je Zeile; sortiert nach Datum, Betreff}}` | Sortiert die Zeilen. Ohne Angabe kommen sie nach ihrer Nummer, sonst wie in der Ansicht. |
+| `{{#ohne Erstellt, Geändert}}` | Lässt diese Spalten im Dokument weg. |
 
-**Der Ablauf.**
+Auf Englisch heissen die Wörter `{{#each row; level from ...; sorted by ...}}`,
+`{{/each}}` und `{{#without ...}}`; beide gelten in jeder Sprache der Tools.
+
+- **Leere Werte hinterlassen nichts.** Eine Zeile, deren Platzhalter für eine
+  Zeile der Liste alle leer sind, fällt weg, etwa die Zeile eines Ergebnisses,
+  wenn es keines gibt. Ein Tabulator am Zeilenende fällt mit weg. Eine
+  nummerierte Überschrift bleibt, weil Word sie zählt.
+- **Ausserhalb des Blocks** wird ein Platzhalter einmal geschrieben, auch in
+  Kopf- oder Fusszeile: `{{Sitzung}}` nimmt den Wert der Zeilen, oder jeden, wenn
+  sie sich unterscheiden.
+- **Was du von Hand ausfüllst**, bleibt normaler Word-Text oder ein
+  Inhaltssteuerelement (Registerkarte Entwicklertools). Das Tool fasst es nicht
+  an.
+- Ein Text mit **Absätzen und fetten Wörtern** behält sie, wenn sein Platzhalter
+  allein in seiner Zeile steht.
+
+#### Der Ablauf
 
 1. Wähle die Word-Vorlage und füge ihre Adresse ein: die Adresszeile des
    Browsers, die Adresse der Datei oder einen Pfad auf deinem Computer. Ein
-   Freigabelink (*Link kopieren*) lässt sich nicht öffnen. Die Adresse wird nicht
-   gespeichert.
-2. Beim ersten Mal fragt das Tool, **wohin die Zeilen der Liste sollen**: in
-   welchen Abschnitt oder an das Ende des Dokuments. Ein Abschnitt ist ein Teil
-   der Vorlage mit einer Textmarke. Dann, welche seiner Überschriften einen Punkt
-   zeigen, getippt als die Nummern, die Word zeigt, etwa `6-7` (es schlägt sie
-   vor, wenn die Vorlage einen Punkt mehrmals zeigt), welche Spalte Nummern wie 4 und 4.1 enthält, und für **jede
-   Spalte**, wohin sie kommt: in eine dieser Zeilen, unter jeden Punkt mit ihrem
-   Namen (Enter) oder nirgends. Deine Vorlage musst du dafür nicht ändern: Die
-   Textmarken darin sind die Abschnitte.
-3. Danach listet es die Stellen der Vorlage und wo jede Spalte landet. Ein Feld,
-   das wie eine Spalte heisst, erhält diese Spalte; nach jedem anderen Feld wird
-   gefragt. Tippe die Nummer einer Stelle, um sie zu ändern, `l`, um neu zu
-   wählen, wohin die Liste kommt, und Enter, wenn du fertig bist. Bei anderen
-   Abschnitten sagst du, welche Zeilen sich wiederholen und was jeder ihrer Teile
-   erhält (ein Teil ist, was ein Tabulator trennt, oder eine Zelle einer
-   Tabellenzeile), oder nach welchen Zeilen gefragt wird. Ein Punkt, der nur
-   Unterpunkte hat, erhält eine Überschrift, nach deren Titel gefragt wird.
-4. Deine Zuordnung wird für diese Vorlage und Liste gespeichert und beim nächsten
-   Mal angeboten.
-5. Beantworte die Fragen zum Lauf; Enter behält, was angezeigt wird. Bei
-   erfassten Einträgen lässt du den ersten Teil leer, um aufzuhören.
+   Freigabelink (*Link kopieren*) lässt sich nicht öffnen. `<Template>` in
+   `list-to-pdf.xml` nennt sie ein für alle Mal.
+2. Das Tool liest Vorlage und Ansicht und sagt, was es tun wird: welche Spalten
+   sich wiederholen, welche einmal geschrieben werden und welche die Vorlage nicht
+   nennt. Nennt ein Platzhalter keine Spalte, sagt es das, listet die Spalten, die
+   du verwenden kannst, und fragt nochmals nach der Vorlage.
+3. Es erstellt aus der Vorlage ein **neues Dokument**, dort wo auch das PDF
+   hinkommt, und öffnet es in Word. Fülle die Felder und leeren Zeilen aus, lass
+   die Platzhalter stehen, speichere und schliesse es. Dann drücke Enter. Ist ein
+   Feld noch leer, fragt das Tool, ob es weitergehen soll. `q` bricht ab; das
+   Dokument bleibt.
+4. Hat die Liste von einem Punkt nur Unterpunkte, etwa `4.1` ohne `4`, wirst du
+   nach seinem Titel gefragt.
+5. Das Tool schreibt die Liste in eine Kopie deines Dokuments und macht das PDF.
+   Diese ausgefüllte Kopie bleibt neben dem PDF, du kannst sie also noch in Word
+   ändern. Dein Dokument bleibt, wie du es gespeichert hast: Starte das Tool
+   nochmals mit seinem Pfad als Vorlage, um die aktuelle Liste nochmals
+   hineinzuschreiben.
 
-Die gespeicherten Zuordnungen sind XML-Dateien in
-`%LOCALAPPDATA%\gbj\office365_tools\mappings`. Du musst nie eine schreiben; du
-kannst jemandem eine Kopie geben. Darin stehen die Spalten deiner Liste, behalte
-die Dateien also bei deinen eigenen. Ändern sich Vorlage oder Ansicht, sagt das
-Tool, was nicht mehr passt, und fragt erneut danach.
+**Nichts aus der Liste geht verloren.** Jeder Wert jeder Spalte der Ansicht steht
+im Dokument, ausser die Vorlage lässt die Spalte mit `{{#ohne}}` weg: Eine Spalte,
+die die Vorlage nirgends nennt, steht unter jedem Punkt mit ihrem Namen, und das
+Tool sagt es, bevor du etwas ausfüllst. Danach wird das fertige PDF nach jedem
+Wert durchsucht, wie er in der Liste steht. Fehlt einer, sagt das Tool welcher und
+rät, dich nicht auf die Datei zu verlassen.
 
-**Nichts aus der Liste geht verloren.** Jeder Wert jeder Spalte der Ansicht
-steht im Dokument, ausser du hast die Spalte weggelassen: Eine Spalte ohne
-eigene Stelle steht unter ihrem Punkt, und das Tool nennt sie. Danach wird das
-fertige PDF nach jedem Wert durchsucht, wie er in der Liste steht. Fehlt einer,
-sagt das Tool welcher und rät, dich nicht auf die Datei zu verlassen.
-
-Angeboten werden die Spalten der Ansicht. Die Vorlage bestimmt Gestaltung und
-Nummerierung; nummeriert Word eine Überschrift anders als die Liste, sagt das
-Tool es. Links in Rich-Text werden zu reinem Text, ein Bild wird zu seiner
-Beschreibung.
+Nummeriert Word eine Überschrift anders als die Liste, sagt das Tool es. Links in
+Rich-Text werden zu reinem Text, ein Bild wird zu seiner Beschreibung.
 
 ## Die Upload-Prüfung (Doppelklick)
 

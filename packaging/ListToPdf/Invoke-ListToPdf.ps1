@@ -48,13 +48,11 @@
     Print no reason, and do not ask for one.
 .PARAMETER Format
     Table: a table of the view's columns. Word: a Word template of your own,
-    filled with the view's rows. Omitted: asked.
+    filled with the view's rows where its placeholders say. Omitted: asked.
 .PARAMETER TemplateUrl
-    Address of the Word template, or its path. Omitted: asked.
-.PARAMETER MappingPath
-    File saying what goes into which place of the template. Omitted: the one
-    kept for this template and list in the person's settings folder, which is
-    written the first time.
+    Address of the Word template, or its path. Omitted: asked. A new document
+    is made from it beside the PDF, opened to be filled in, and then written
+    into.
 .PARAMETER Language
     en, de or auto, for this run only.
 .PARAMETER NoPrompt
@@ -109,9 +107,6 @@ param(
 
     [Parameter()]
     [string]$TemplateUrl,
-
-    [Parameter()]
-    [string]$MappingPath,
 
     [Parameter()]
     [ValidateSet('en', 'de', 'auto')]
@@ -507,11 +502,11 @@ try {
         $chosenFormat = $formats[$picked]
     }
 
-    # The Word output asks its own questions and writes its own file.
+    # The Word output asks its own questions and writes its own files.
     if ($chosenFormat -eq 'Word') {
         . (Join-Path $PSScriptRoot 'Export-Template.ps1')
         $step = Get-LauncherString 'ListPdf.Run.Step.Word' $List
-        $code = Invoke-TemplateExport -List $List -View $chosenView -TemplateUrl $TemplateUrl -MappingPath $MappingPath -OutputFolder $OutputFolder
+        $code = Invoke-TemplateExport -List $List -View $chosenView -TemplateUrl $TemplateUrl -OutputFolder $OutputFolder
         exit $code
     }
 

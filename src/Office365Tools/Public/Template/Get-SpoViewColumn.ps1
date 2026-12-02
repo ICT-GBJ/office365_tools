@@ -1,9 +1,10 @@
 <#
 .SYNOPSIS
-    Lists the columns of a list view, which a Word template can take.
+    Lists the columns of a list view, which a Word template can name.
 .DESCRIPTION
     The columns of the view in its order, or every column that is not hidden
-    when no view is named. Reads no item and changes nothing.
+    when no view is named. A template names a column by its heading or its name,
+    as in {{Subject}}. Reads no item and changes nothing.
 .PARAMETER Library
     Title, URL name, or GUID of the list.
 .PARAMETER View
@@ -13,7 +14,7 @@
 .EXAMPLE
     Get-SpoViewColumn -Library Duties -View 'Current season'
 .LINK
-    Get-SpoTemplateSuggestion
+    Get-SpoTemplateDraft
 #>
 function Get-SpoViewColumn {
     [CmdletBinding()]

@@ -1,35 +1,47 @@
 <#
 .SYNOPSIS
-    Reads a list view for a Word template and says what is still to be asked.
+    Reads a Word document's placeholders and the list view that fills them.
 .DESCRIPTION
-    The first half of filling a template; Export-SpoTemplateDocument is the
-    second. The rows of the view are read, and the result names what the
-    mapping asks of a person each time:
+    Says what will happen before anything is written; Export-SpoTemplateDocument
+    writes it. The placeholders are matched to the columns of the list, the rows
+    of the view are read, and the result tells which columns the document shows,
+    which are written below each item because it names them nowhere, which items
+    need a title because the list holds only their sub-items, and which fields
+    of the document are still empty.
 
-      Question  one value each: a field, a line, or the title of an item that
-                has only sub-items. Default is what the template says, Value
-                what the list proposes.
-      Entry     blocks filled by hand, each with the parts of one entry.
+    A document whose placeholders name no column, that has no block, or whose
+    markers do not belong together stops here with what is wrong. Nothing is
+    written.
 
-    A mapping that no longer fits the template or the view stops with what does
-    not fit. Nothing is written.
+    Placeholders, typed into the document in Word:
+
+      {{Subject}}              the value of the column with that heading
+      {{Day:dd.MM.yyyy}}       the value written in a format
+      {{#each row}} ... {{/each}}
+                               the lines between are repeated for every row
+      {{#each row; level from No.; sorted by Day}}
+                               numbers such as 4 and 4.1 choose the heading
+      {{#without Created}}     a column that is not to be in the document
+
+    In German: {{#je Zeile}}, {{/je}}, "Ebene aus", "sortiert nach" and
+    {{#ohne}}.
 .PARAMETER Library
     Title, URL name, or GUID of the list.
 .PARAMETER View
     Title or GUID of a stored view; its filter says which rows are taken.
-.PARAMETER TemplatePath
-    The template on this computer. Save-SpoTemplate fetches one.
-.PARAMETER Mapping
-    The mapping, or the path of a file Export-SpoTemplateMapping wrote.
+.PARAMETER Path
+    The document on this computer, a .docx or .dotx.
 .PARAMETER PageSize
     Items fetched per request when no view filters the list.
 .OUTPUTS
-    PSCustomObject 'Office365Tools.TemplateDraft': Library, View, TemplatePath,
-    Mapping, Row, Column, Header, RichText, RowCount, Question, Entry and
-    Warning.
+    PSCustomObject 'Office365Tools.TemplateDraft': Library, View, Path, Row,
+    RowCount, Column, Header, RichText, Field (every column a placeholder can
+    name), Read (the columns read), Block (the columns, levels and sort of each
+    block), Outside, Below, LeftOut, Parent (numbers that need a title),
+    Unfilled and Warning.
 .EXAMPLE
-    $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -TemplatePath $template -Mapping ./letter.xml
-    $draft.Question | Format-Table Id, Label, Default, Value
+    $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path ./Letter.docx
+    $draft | Format-List Block, Below, Parent, Unfilled
 .LINK
     Export-SpoTemplateDocument
 #>
@@ -47,70 +59,79 @@ function Get-SpoTemplateDraft {
 
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]
-        [string]$TemplatePath,
-
-        [Parameter(Mandatory)]
-        $Mapping,
+        [string]$Path,
 
         [Parameter()]
         [ValidateRange(1, 5000)]
         [int]$PageSize = 500
     )
 
-    $wanted = if ($Mapping -is [string]) { Read-SpoTemplateMapping -Path $Mapping } else { ConvertTo-SpoTemplateMapping -InputObject $Mapping }
-    $template = Read-SpoWordTemplate -Path $TemplatePath
-    $selection = Resolve-SpoListSelection -Library $Library -View $View
-
-    $columns = @($selection.Column | ForEach-Object { [pscustomobject]@{ Name = $_ } })
-    $problems = @(Test-SpoTemplateMapping -Mapping $wanted -Place (Get-SpoTemplatePlace -Path $TemplatePath) -Column $columns |
-            Where-Object { $_.Severity -eq 'Error' })
-    if ($problems.Count -gt 0) {
-        throw [System.InvalidOperationException]::new((Get-O365String 'Word.Draft.Mapping' (@($problems.Message) -join ' ')))
+    # What is wrong with the document is said before the list is read.
+    $document = Read-SpoWordDocument -Path $Path
+    $plan = Get-SpoWordPlan -Document $document
+    if ($plan.Problem.Count -gt 0) {
+        throw [System.InvalidOperationException]::new((Get-O365String 'Word.Template.Problems' ($plan.Problem -join ' ')))
+    }
+    if ($plan.Block.Count -eq 0) {
+        throw [System.InvalidOperationException]::new((Get-O365String 'Word.Template.NoBlock'))
     }
 
-    $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize)
+    $selection = Resolve-SpoListSelection -Library $Library -View $View
+    $columns = @(Get-SpoWordColumn -Selection $selection)
+    $resolved = Resolve-SpoWordPlan -Plan $plan -Column $columns
+    if ($resolved.Problem.Count -gt 0) {
+        throw [System.InvalidOperationException]::new((Get-O365String 'Word.Template.Problems' ($resolved.Problem -join ' ')))
+    }
+
+    # The view's columns, and any other the document names.
+    $named = @(Get-SpoWordNamedColumn -Resolved $resolved)
+    $also = @($named | Where-Object { $_ -notin $selection.Column })
+    $rows = @(Read-SpoListRow -Selection $selection -PageSize $PageSize -Also $also)
+
+    $heading = { param([string]$Name) if ($selection.Header[$Name]) { $selection.Header[$Name] } else { $Name } }
+    $blocks = @(Get-SpoWordBlockShape -Document $document -Plan $plan -Resolved $resolved)
+    $placement = Get-SpoWordPlacement -Plan $plan -Resolved $resolved -Block $blocks -Column $selection.Column
 
     $warnings = [System.Collections.Generic.List[string]]::new()
-    $levels = @($wanted.Section | ForEach-Object { $_.Block } | Where-Object { $_.Source -eq 'Rows' -and $_.LevelBy } |
-            ForEach-Object { $_.LevelBy } | Sort-Object -Unique)
-    foreach ($column in $levels) {
+    foreach ($column in @($blocks | ForEach-Object { $_.LevelBy } | Where-Object { $_ } | Select-Object -Unique)) {
         $without = @($rows | Where-Object { -not (Get-SpoWordNumber -Value $_.PSObject.Properties[$column]?.Value).Number }).Count
         if ($without -gt 0) {
-            $heading = if ($selection.Header[$column]) { $selection.Header[$column] } else { $column }
-            $warning = Get-O365String 'Word.Warning.NoNumber' $without $heading
+            $warning = Get-O365String 'Word.Warning.NoNumber' $without (& $heading $column)
             Write-O365Log $warning 'Warning'
             $warnings.Add($warning)
         }
     }
 
-    $entries = foreach ($section in $wanted.Section) {
-        $there = @($template.Section | Where-Object { $_.Name -eq $section.Name })[0]
-        foreach ($block in ($section.Block | Where-Object { $_.Source -eq 'Typed' } | Sort-Object -Property First)) {
-            $parts = @(foreach ($line in ($block.Line | Where-Object { -not $_.AsIs } | Sort-Object -Property Index)) {
-                    foreach ($part in ($line.Part | Where-Object { $_.Source -eq 'Ask' } | Sort-Object -Property Index)) {
-                        $sample = @($there.Line[$line.Index - 1].Part)
-                        $text = if ($part.Index -le $sample.Count) { $sample[$part.Index - 1] } else { '' }
-                        [pscustomobject]@{ Key = "$($line.Index).$($part.Index)"; Line = $line.Index; Part = $part.Index; Default = $text }
-                    }
-                })
-            if ($parts.Count -eq 0) { continue }
-            [pscustomobject]@{ Id = "$($section.Name)|$($block.First)"; Section = $section.Name; First = $block.First; Last = $block.Last; Part = $parts }
-        }
+    $parents = foreach ($block in ($blocks | Where-Object { $_.LevelBy -and $_.Deepest -gt 1 })) {
+        Get-SpoWordRowOrder -Row $rows -LevelBy $block.LevelBy -SortBy $block.SortBy -Deepest $block.Deepest |
+            Where-Object { $null -eq $_.Row } | ForEach-Object { $_.Number }
     }
 
     [pscustomobject]@{
-        PSTypeName   = 'Office365Tools.TemplateDraft'
-        Library      = $selection.List.Title
-        View         = $selection.ViewTitle
-        TemplatePath = $template.Path
-        Mapping      = $wanted
-        Row          = $rows
-        Column       = @($selection.Column)
-        Header       = $selection.Header
-        RichText     = @($selection.RichText)
-        RowCount     = $rows.Count
-        Question     = @(Get-SpoWordQuestion -Template $template -Mapping $wanted -Row $rows -RichText $selection.RichText)
-        Entry        = @($entries)
-        Warning      = $warnings.ToArray()
+        PSTypeName = 'Office365Tools.TemplateDraft'
+        Library    = $selection.List.Title
+        View       = $selection.ViewTitle
+        Path       = $document.Path
+        Row        = $rows
+        RowCount   = $rows.Count
+        Column     = @($selection.Column)
+        Header     = $selection.Header
+        RichText   = @($selection.RichText)
+        Field      = $columns
+        Read       = @(@($selection.Column) + $also)
+        Block      = @(foreach ($block in $blocks) {
+                [pscustomobject]@{
+                    Column  = @($block.Column | Select-Object -Unique | ForEach-Object { & $heading $_ })
+                    LevelBy = $(if ($block.LevelBy) { & $heading $block.LevelBy } else { '' })
+                    SortBy  = @($block.SortBy | Where-Object { $_ } | ForEach-Object { & $heading $_ })
+                    Level   = $block.Deepest
+                }
+            })
+        Outside    = @($plan.Value | Where-Object { $_.Block -eq 0 } | ForEach-Object { & $heading $resolved.Value[$_.Body].Column } | Select-Object -Unique)
+        Below      = @($placement.Unplaced | ForEach-Object { & $heading $_ })
+        LeftOut    = @($resolved.Without | ForEach-Object { & $heading $_ })
+        Parent     = @($parents | Select-Object -Unique)
+        Unfilled   = @(Get-SpoWordUnfilled -Document $document)
+        Warning    = $warnings.ToArray()
     }
 }

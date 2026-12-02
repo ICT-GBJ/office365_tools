@@ -1,7 +1,8 @@
 <#
-    Finding the places of a Word template, and fetching one from SharePoint.
+    Reading the placeholders of a Word template, making a document from one, and
+    fetching one from SharePoint.
 
-    No tenant and no Word are needed: the template is built by
+    No tenant and no Word are needed: the files are built by
     WordTemplate.Stubs.ps1 and the PnP commands are mocked.
 #>
 
@@ -27,6 +28,17 @@ BeforeAll {
     $script:Folder = Join-Path ([System.IO.Path]::GetTempPath()) "o365-word-test-$([guid]::NewGuid().ToString('N'))"
     New-Item -Path $script:Folder -ItemType Directory -Force | Out-Null
     $script:Template = New-TestWordTemplate -Path (Join-Path $script:Folder 'Letter.dotx')
+
+    # The plan of a template holding the XML given.
+    function Get-TestPlan {
+        param([string[]]$Body, [string]$Header = '')
+
+        $file = New-TestWordFile -Path (Join-Path $script:Folder "$([guid]::NewGuid().ToString('N')).dotx") -Body $Body -Header $Header
+        InModuleScope Office365Tools -Parameters @{ File = $file } {
+            param($File)
+            Get-SpoWordPlan -Document (Read-SpoWordDocument -Path $File)
+        }
+    }
 }
 
 AfterAll {
@@ -35,62 +47,193 @@ AfterAll {
     Remove-Module Office365Tools -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Get-SpoTemplatePlace' {
+Describe 'New-SpoTemplateDocument' {
+
+    It 'makes a document that holds what the template holds' {
+        $path = New-SpoTemplateDocument -TemplatePath $script:Template -Path (Join-Path $script:Folder 'new/Letter.docx')
+
+        $path | Should -Exist
+        Get-TestWordPart -Path $path -Name '[Content_Types].xml' | Should -BeLike '*wordprocessingml.document.main+xml*'
+        Get-TestWordPart -Path $path | Should -Be (Get-TestWordPart -Path $script:Template)
+    }
+
+    It 'overwrites nothing' {
+        $path = Join-Path $script:Folder 'taken.docx'
+        Set-Content -LiteralPath $path -Value 'mine'
+
+        { New-SpoTemplateDocument -TemplatePath $script:Template -Path $path } | Should -Throw -ExpectedMessage '*is not overwritten*'
+        Get-Content -LiteralPath $path | Should -Be 'mine'
+    }
+
+    It 'wants a name ending in .docx' {
+        { New-SpoTemplateDocument -TemplatePath $script:Template -Path (Join-Path $script:Folder 'x.dotx') } | Should -Throw -ExpectedMessage '*ending in .docx*'
+    }
+
+    It 'writes nothing under -WhatIf' {
+        $path = Join-Path $script:Folder 'whatif.docx'
+
+        New-SpoTemplateDocument -TemplatePath $script:Template -Path $path -WhatIf
+
+        Test-Path -LiteralPath $path | Should -BeFalse
+    }
+
+    It 'refuses <Name>' -ForEach @(
+        @{ Name = 'note.txt' }
+        @{ Name = 'broken.dotx' }
+    ) {
+        $file = Join-Path $script:Folder $Name
+        Set-Content -LiteralPath $file -Value 'x'
+
+        { New-SpoTemplateDocument -TemplatePath $file -Path (Join-Path $script:Folder 'n.docx') } | Should -Throw -ExpectedMessage '*not a Word template*'
+    }
+}
+
+Describe 'The placeholders of a template' {
 
     BeforeAll {
-        $script:Place = Get-SpoTemplatePlace -Path $script:Template
-        $script:Body = $script:Place.Section | Where-Object Name -EQ 'Body'
+        $script:Plan = Get-TestPlan -Body (
+            (Get-TestParagraph 'Dear {{ Name }}, {{Su{split}bj{split}ect}}'),
+            (Get-TestParagraph '{{#each row; level from Item no.; sorted by Day, Name}}'),
+            (Get-TestParagraph '{{Subject}}'),
+            (Get-TestParagraph '{{/each}}'),
+            (Get-TestParagraph '{{#without Created, Modified}}'),
+            (Get-TestTable -Row @(, @('{{#je Zeile}}{{Nr}}', '{{Wer}}{{/je}}')))
+        ) -Header 'Of {{Day:dd.MM.yyyy}}'
     }
 
-    It 'finds each content control once, by its title, but no container or table of contents' {
-        $script:Place.Field.Name | Should -Be @('Readers', 'Day', 'Place', 'Room', 'Inner')
+    It 'finds nothing wrong' {
+        $script:Plan.Problem | Should -BeNullOrEmpty
     }
 
-    It 'says what a field holds, how often it stands in the template, and what kind it is' {
-        $field = @{}
-        foreach ($entry in $script:Place.Field) { $field[$entry.Name] = $entry }
-
-        $field.Readers.Text | Should -Be "- Name`n- Name"
-        $field.Readers.MultiLine | Should -BeTrue
-        $field.Day.Kind | Should -Be 'Date'
-        $field.Day.MultiLine | Should -BeFalse
-        # Once in the body and once in the header.
-        $field.Place.Count | Should -Be 2
-        $field.Place.Text | Should -Be 'Town'
+    It 'reads a name however Word cuts it into pieces, in a header too' {
+        $script:Plan.Value.Body | Should -Be @('Name', 'Subject', 'Subject', 'Nr', 'Wer', 'Day:dd.MM.yyyy')
     }
 
-    It 'finds the bookmarks of the body in their order, and no hidden one' {
-        $script:Place.Section.Name | Should -Be @('Overview', 'Body', 'Rows', 'Annex')
+    It 'knows which values stand in which block' {
+        $script:Plan.Value.Block | Should -Be @(0, 0, 1, 2, 2, 0)
     }
 
-    It 'gives every line of a section its style, text and parts' {
-        $script:Body.Line.Count | Should -Be 14
-        $script:Body.Line[0].Style | Should -Be 'heading 1'
-        $script:Body.Line[2].Part | Should -Be @('ref', 'OWNER')
-        $script:Body.Line[4].Text | Should -Be "+`tdone`t00/00`tTASK"
+    It 'reads what a block says of its levels and order, and what is left out' {
+        $script:Plan.Block[0].LevelBy | Should -Be 'Item no.'
+        $script:Plan.Block[0].SortBy | Should -Be @('Day', 'Name')
+        $script:Plan.Without | Should -Be @('Created', 'Modified')
     }
 
-    It 'gives headings their level and numbered lines their list level' {
-        @($script:Body.Line | Where-Object Level -EQ 2).Index | Should -Be @(10)
-        @($script:Body.Line | Where-Object Level -EQ 1).Index | Should -Be @(1, 4, 6, 13)
-        $script:Body.Line[7].Level | Should -BeNullOrEmpty
-        $script:Body.Line[7].ListLevel | Should -Be 1
-
-        $overview = $script:Place.Section | Where-Object Name -EQ 'Overview'
-        $overview.Line.ListLevel | Should -Be @(1, 1, 2, 1)
-        @($overview.Line | Where-Object { $null -ne $_.Level }) | Should -BeNullOrEmpty
+    It 'takes the rows of a table for markers in its cells' {
+        InModuleScope Office365Tools -Parameters @{ Block = $script:Plan.Block[1] } {
+            param($Block)
+            $Block.Range.First.LocalName | Should -Be 'tr'
+            [object]::ReferenceEquals($Block.Range.First, $Block.Range.Last) | Should -BeTrue
+        }
     }
 
-    It 'names each numbered line with the number Word shows in front of it' {
-        $script:Body.Line[0].Label | Should -Be '1.'
-        # The fixed heading, then the item and its sub-item, then the last one.
-        @($script:Body.Line | Where-Object { $null -ne $_.Level } | ForEach-Object { $_.Label }) |
-            Should -Be @('1.', '2.', '3.', '3.1', '4.')
-        $script:Body.Line[7].Label | Should -Be '>'
-        $script:Body.Line[1].Label | Should -BeNullOrEmpty
+    It 'reads <Body>' -ForEach @(
+        @{ Body = '#je Zeile, Ebene aus Kapitelnr.'; Level = 'Kapitelnr.'; Sort = @() }
+        @{ Body = '#je Zeile; Ebene aus Nr.; sortiert nach Tag, Nr.'; Level = 'Nr.'; Sort = @('Tag', 'Nr.') }
+        @{ Body = '#each sorted by A level from B, C'; Level = 'B, C'; Sort = @('A') }
+        @{ Body = '# Each Row'; Level = ''; Sort = @() }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Body = $Body; Level = $Level; Sort = $Sort } {
+            param($Body, $Level, $Sort)
+            $read = ConvertFrom-SpoWordDirective -Body $Body
+            $read.Kind | Should -Be 'Start'
+            $read.LevelBy | Should -Be $Level
+            @($read.SortBy) | Should -Be $Sort
+        }
+    }
 
-        $overview = $script:Place.Section | Where-Object Name -EQ 'Overview'
-        $overview.Line.Label | Should -Be @('1.', '2.', '2.1', '3.')
+    It 'says <Case>' -ForEach @(
+        @{ Case = 'that a marker is unknown'; Lines = '{{#for row}}', '{{/each}}'; Message = "'{{#for row}}' is neither*" }
+        @{ Case = 'that an option of a block is unknown'; Lines = '{{#each row; upside down}}', '{{/each}}'; Message = "*neither*" }
+        @{ Case = 'that a placeholder is not complete'; Lines = '{{#each row}}', '{{Subject}', '{{/each}}'; Message = "*not written completely: '{{Subject}'*" }
+        @{ Case = 'that a block has no end'; Lines = '{{#each row}}', '{{Subject}}'; Message = '*end marker is missing*' }
+        @{ Case = 'that a block has no beginning'; Lines = '{{Subject}}', '{{/each}}'; Message = '*never began*' }
+        @{ Case = 'that a block holds a block'; Lines = '{{#each row}}', '{{#each row}}', '{{/each}}'; Message = '*inside a block*' }
+    ) {
+        $plan = Get-TestPlan -Body @($Lines | ForEach-Object { Get-TestParagraph $_ })
+
+        @($plan.Problem)[0] | Should -BeLike ($Message -replace '\{', '`{' -replace '\}', '`}')
+    }
+
+    It 'says that markers in and outside a table do not belong together' {
+        $plan = Get-TestPlan -Body (Get-TestParagraph '{{#each row}}'), (Get-TestTable -Row @(, @('{{/each}}')))
+
+        $plan.Problem | Should -BeLike '*do not belong together*'
+    }
+
+    It 'says that a block cannot be in a header' {
+        $plan = Get-TestPlan -Body (Get-TestParagraph 'x') -Header '{{#each row}}'
+
+        @($plan.Problem)[0] | Should -BeLike '*only be in the text of the document*'
+    }
+
+    It 'says that two blocks share a table row' {
+        $plan = Get-TestPlan -Body (Get-TestTable -Row @(, @('{{#each row}}a', 'b{{/each}}{{#each row}}c{{/each}}')))
+
+        $plan.Problem | Should -BeLike '*share a line or a table row*'
+    }
+}
+
+Describe 'The column a name means' {
+
+    BeforeAll {
+        $script:Column = @(
+            [pscustomobject]@{ Name = 'Title'; Heading = 'Subject'; InView = $true }
+            [pscustomobject]@{ Name = 'field_2'; Heading = "Item no$([char]0x2026)"; InView = $true }
+            [pscustomobject]@{ Name = 'field_3'; Heading = 'Sub-Item'; InView = $true }
+            [pscustomobject]@{ Name = 'Other'; Heading = 'Other'; InView = $false }
+            [pscustomobject]@{ Name = 'Same1'; Heading = 'Twice'; InView = $false }
+            [pscustomobject]@{ Name = 'Same2'; Heading = 'Twice'; InView = $false }
+        )
+    }
+
+    It 'takes <Typed> for <Expected>' -ForEach @(
+        @{ Typed = 'subject'; Expected = 'Title' }
+        @{ Typed = 'Title'; Expected = 'Title' }
+        @{ Typed = ' Item  no... '; Expected = 'field_2' }
+        @{ Typed = "Sub$([char]0x2011)Item"; Expected = 'field_3' }
+        @{ Typed = 'other'; Expected = 'Other' }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Typed = $Typed; Expected = $Expected; Column = $script:Column } {
+            param($Typed, $Expected, $Column)
+            (Find-SpoPlaceholderColumn -Name $Typed -Column $Column).Name | Should -Be $Expected
+        }
+    }
+
+    It 'takes a format after a colon, and says which names it cannot take' {
+        InModuleScope Office365Tools -Parameters @{ Column = $script:Column } {
+            param($Column)
+            $plan = [pscustomobject]@{
+                Value = @('Subject:HH:mm', 'Nobody', 'Twice' | ForEach-Object { [pscustomobject]@{ Body = $_ } })
+                Block = @(); Without = @()
+            }
+
+            $resolved = Resolve-SpoWordPlan -Plan $plan -Column $Column
+
+            $resolved.Value['Subject:HH:mm'].Column | Should -Be 'Title'
+            $resolved.Value['Subject:HH:mm'].Format | Should -Be 'HH:mm'
+            $resolved.Problem[0] | Should -Be "The list has no column for: Nobody. The columns of the view are: Subject, Item no$([char]0x2026), Sub-Item."
+            $resolved.Problem[1] | Should -BeLike 'Several columns are called: Twice.*'
+        }
+    }
+}
+
+Describe 'The numbers Word draws in front of paragraphs' {
+
+    It 'counts them as Word does' {
+        $file = New-TestWordFile -Path (Join-Path $script:Folder 'numbers.dotx') -Body (
+            (Get-TestParagraph 'a' 'Head1'), (Get-TestParagraph 'b' 'Head2'), (Get-TestParagraph 'c' 'Head2'), (Get-TestParagraph 'd' 'Head1'),
+            (Get-TestParagraph 'e' 'Marked'), (Get-TestParagraph 'f' 'Note'))
+
+        InModuleScope Office365Tools -Parameters @{ File = $file } {
+            param($File)
+            $document = Read-SpoWordDocument -Path $File
+            $body = $document.Part['word/document.xml']
+            $labels = Get-SpoWordListLabel -Document $body -Numbering $document.Part['word/numbering.xml'] -Style $document.Style
+
+            @($body.SelectNodes('//w:body/w:p', $document.Namespace) | ForEach-Object { "$($labels[$_])" }) |
+                Should -Be @('1.', '1.1', '1.2', '2.', '>', '')
+        }
     }
 
     It 'writes counters as letters and Roman numbers where a list does' -ForEach @(
@@ -105,44 +248,6 @@ Describe 'Get-SpoTemplatePlace' {
             param($Number, $Format, $Text)
             ConvertTo-SpoWordNumberText -Number $Number -Format $Format | Should -BeExactly $Text
         }
-    }
-
-    It 'does not count the paragraph a bookmark merely ends at' {
-        $script:Body.Line[-1].Text | Should -Be 'none'
-    }
-
-    It 'takes the rows of a table for a bookmark that runs across cells' {
-        $rows = $script:Place.Section | Where-Object Name -EQ 'Rows'
-
-        $rows.Line.Count | Should -Be 1
-        $rows.Line[0].Kind | Should -Be 'Row'
-        $rows.Line[0].Part | Should -Be @('0', 'SUBJECT', 'OWNER')
-    }
-
-    It 'takes a bookmark around one paragraph as a section of one line' {
-        $annex = $script:Place.Section | Where-Object Name -EQ 'Annex'
-
-        $annex.Line.Count | Should -Be 1
-        $annex.Line[0].Kind | Should -Be 'Paragraph'
-    }
-
-    It 'tells a changed section from the one before by its fingerprint' {
-        $changed = New-TestWordTemplate -Path (Join-Path $script:Folder 'changed.dotx') -Closing 'nothing'
-        $after = Get-SpoTemplatePlace -Path $changed
-
-        ($after.Section | Where-Object Name -EQ 'Body').Fingerprint | Should -Not -Be $script:Body.Fingerprint
-        ($after.Section | Where-Object Name -EQ 'Overview').Fingerprint |
-            Should -Be ($script:Place.Section | Where-Object Name -EQ 'Overview').Fingerprint
-    }
-
-    It 'refuses <Name>' -ForEach @(
-        @{ Name = 'note.txt' }
-        @{ Name = 'broken.dotx' }
-    ) {
-        $file = Join-Path $script:Folder $Name
-        Set-Content -LiteralPath $file -Value 'x'
-
-        { Get-SpoTemplatePlace -Path $file } | Should -Throw -ExpectedMessage '*not a Word template*'
     }
 }
 

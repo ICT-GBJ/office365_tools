@@ -1,96 +1,76 @@
 #
-# A made-up Word template for the tests: one of everything the tools can fill,
-# in a document small enough to read here that Word still opens. It is built
-# rather than stored, so that no real template, with its names and addresses, is
-# ever part of the repository.
+# Made-up Word files for the tests: a template with one of everything the tools
+# fill, small enough to read here and one Word still opens. It is built rather
+# than stored, so that no real template, with its names and addresses, is ever
+# part of the repository.
 #
 
-function New-TestWordTemplate {
+# One run, or several where {split} stands, as Word cuts a text where it likes.
+# A tab and a line break are written as {tab} and {br}.
+function Get-TestRun {
+    param([string]$Text)
+
+    $runs = foreach ($part in ($Text -split '\{split\}')) {
+        $inner = foreach ($piece in [regex]::Split($part, '(\{tab\}|\{br\})')) {
+            if ($piece -eq '{tab}') { '<w:tab/>' }
+            elseif ($piece -eq '{br}') { '<w:br/>' }
+            elseif ($piece) { "<w:t xml:space=""preserve"">$([System.Security.SecurityElement]::Escape($piece))</w:t>" }
+        }
+        "<w:r>$($inner -join '')</w:r>"
+    }
+
+    $runs -join '<w:proofErr w:type="spellStart"/>'
+}
+
+function Get-TestParagraph {
+    param(
+        [string]$Text,
+        [string]$Style = 'Normal'
+    )
+
+    "<w:p><w:pPr><w:pStyle w:val=""$Style""/></w:pPr>$(Get-TestRun $Text)</w:p>"
+}
+
+function Get-TestControl {
+    param(
+        [string]$Title,
+        [string]$Content,
+        [string]$Properties = '<w:text/>'
+    )
+
+    "<w:sdt><w:sdtPr><w:alias w:val=""$Title""/><w:tag w:val=""$Title""/><w:id w:val=""7""/>$Properties</w:sdtPr><w:sdtContent>$Content</w:sdtContent></w:sdt>"
+}
+
+# A table: every row an array of cell texts. A cell beginning with < is XML.
+function Get-TestTable {
+    param([object[]]$Row)
+
+    $rows = foreach ($cells in $Row) {
+        $inside = foreach ($cell in $cells) {
+            $content = if ($cell.StartsWith('<')) { $cell } else { Get-TestParagraph $cell }
+            "<w:tc><w:tcPr><w:tcW w:w=""3000"" w:type=""dxa""/></w:tcPr>$content</w:tc>"
+        }
+        "<w:tr>$($inside -join '')</w:tr>"
+    }
+
+    "<w:tbl><w:tblPr><w:tblW w:w=""0"" w:type=""auto""/></w:tblPr><w:tblGrid><w:gridCol w:w=""3000""/><w:gridCol w:w=""3000""/><w:gridCol w:w=""3000""/></w:tblGrid>$($rows -join '')</w:tbl>"
+}
+
+# A Word template holding the XML given. The styles are those the tests name:
+# two numbered heading levels, a bulleted one, two list levels and plain text.
+function New-TestWordFile {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
         'PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Writes a test file into a temporary folder.')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
-        'PSReviewUnusedParameter', '',
-        Justification = 'The parameters are read in the script blocks below.')]
     param(
         [Parameter(Mandatory)]
         [string]$Path,
 
-        # Bookmarks or content controls to leave out, by name.
-        [string[]]$Omit = @(),
+        [Parameter(Mandatory)]
+        [string[]]$Body,
 
-        # What the last line of the section 'Body' says.
-        [string]$Closing = 'none'
+        [string]$Header = ''
     )
-
-    $encode = { param([string]$Text) [System.Security.SecurityElement]::Escape($Text) }
-
-    # One run; a tab, a line break or a symbol written as {tab}, {br} or {sym}.
-    $run = {
-        param([string]$Text)
-        $inner = foreach ($piece in [regex]::Split($Text, '(\{tab\}|\{br\}|\{sym\})')) {
-            if ($piece -eq '{tab}') { '<w:tab/>' }
-            elseif ($piece -eq '{br}') { '<w:br/>' }
-            elseif ($piece -eq '{sym}') { '<w:sym w:font="Wingdings" w:char="F0E0"/>' }
-            elseif ($piece) { "<w:t xml:space=""preserve"">$(& $encode $piece)</w:t>" }
-        }
-        "<w:r>$($inner -join '')</w:r>"
-    }
-    $marks = @{ Overview = 1; Body = 2; Rows = 3; Annex = 4; _Hidden = 5 }
-    $start = { param([string]$Name) if ($Name -and $Name -notin $Omit) { "<w:bookmarkStart w:id=""$($marks[$Name])"" w:name=""$Name""/>" } }
-    $end = { param([string]$Name) if ($Name -and $Name -notin $Omit) { "<w:bookmarkEnd w:id=""$($marks[$Name])""/>" } }
-    $paragraph = {
-        param([string]$Style, [string]$Text, [string]$From, [string]$To)
-        "<w:p><w:pPr><w:pStyle w:val=""$Style""/></w:pPr>$(& $start $From)$(& $run $Text)$(& $end $To)</w:p>"
-    }
-    $control = {
-        param([string]$Title, [string]$Content, [string]$Properties = '<w:text/>')
-        if ($Title -in $Omit) { return $Content }
-        "<w:sdt><w:sdtPr><w:alias w:val=""$Title""/><w:tag w:val=""$Title""/><w:id w:val=""$([math]::Abs($Title.GetHashCode()) % 100000)""/>$Properties</w:sdtPr><w:sdtContent>$Content</w:sdtContent></w:sdt>"
-    }
-    $cell = { param([string]$Content) "<w:tc><w:tcPr><w:tcW w:w=""3000"" w:type=""dxa""/></w:tcPr>$Content</w:tc>" }
-
-    $body = @(
-        & $control 'Readers' "$(& $paragraph 'Normal' '- Name')$(& $paragraph 'Normal' '- Name')" '<w:richText/>'
-        "<w:p>$(& $control 'Day' (& $run 'dd.mm.yyyy') '<w:date><w:dateFormat w:val="dd.MM.yyyy"/></w:date>')</w:p>"
-        "<w:p>$(& $run 'In ')$(& $control 'Place' '<w:r><w:rPr><w:b/></w:rPr><w:t>Town</w:t></w:r>')</w:p>"
-        "<w:p>$(& $control 'Room' '<w:r><w:rPr><w:rStyle w:val="PlaceholderText"/></w:rPr><w:t>Click to enter</w:t></w:r>' '<w:showingPlcHdr/><w:dataBinding w:xpath="/a" w:storeItemID="{00000000-0000-0000-0000-000000000000}"/><w:text/>')</w:p>"
-        # Neither a table of contents nor a control around another is a field.
-        '<w:sdt><w:sdtPr><w:alias w:val="Contents"/><w:docPartObj><w:docPartGallery w:val="Table of Contents"/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:r><w:t>Contents</w:t></w:r></w:p></w:sdtContent></w:sdt>'
-        "<w:sdt><w:sdtPr><w:alias w:val=""Around""/></w:sdtPr><w:sdtContent><w:p>$(& $control 'Inner' (& $run 'inner'))</w:p></w:sdtContent></w:sdt>"
-
-        & $paragraph 'List1' 'Opening' 'Overview'
-        & $paragraph 'List1' 'ITEM'
-        & $paragraph 'List2' 'SUBITEM'
-        & $paragraph 'List1' 'Closing' '' 'Overview'
-
-        & $paragraph 'Head1' 'Opening' 'Body'
-        & $paragraph 'Note' 'Welcome text'
-        & $paragraph 'Reference' 'ref{tab}OWNER'
-        & $paragraph 'Head1' 'Done earlier'
-        & $paragraph 'Reference' '+{tab}done{tab}00/00{tab}TASK'
-        & $paragraph 'Head1' 'ITEM'
-        & $paragraph 'Note' '...'
-        & $paragraph 'Marked' '...'
-        & $paragraph 'Reference' '00/00{tab}OWNER'
-        & $paragraph 'Head2' 'SUBITEM'
-        & $paragraph 'Note' '...'
-        & $paragraph 'Reference' '00/00{tab}OWNER'
-        & $paragraph 'Head1' 'Closing'
-        & $paragraph 'Note' $Closing
-        # As Word writes it when whole paragraphs were selected: the bookmark
-        # ends at the start of the next one.
-        "<w:p>$(& $end 'Body')$(& $run 'After the body')</w:p>"
-
-        '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>'
-        "<w:tr>$(& $cell (& $paragraph 'Normal' 'No'))$(& $cell (& $paragraph 'Normal' 'Subject'))$(& $cell (& $paragraph 'Normal' 'Owner'))</w:tr>"
-        "<w:tr>$(& $cell (& $paragraph 'Normal' '0' 'Rows'))$(& $cell (& $paragraph 'Normal' 'SUBJECT'))$(& $cell (& $paragraph 'Normal' 'OWNER' '' 'Rows'))</w:tr>"
-        '</w:tbl>'
-
-        & $paragraph 'Reference' '00/00{tab}TASK{tab}{sym} OWNER' 'Annex' 'Annex'
-        & $paragraph 'Normal' 'Hidden' '_Hidden' '_Hidden'
-        '<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1134" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
-    ) -join ''
 
     $style = {
         param([string]$Id, [string]$Name, [string]$Paragraph, [string]$BasedOn)
@@ -115,7 +95,7 @@ function New-TestWordTemplate {
     $numbering = @(
         "<w:abstractNum w:abstractNumId=""1"">$(& $level 0 'decimal' '%1.')$(& $level 1 'decimal' '%1.%2')</w:abstractNum>"
         "<w:abstractNum w:abstractNumId=""2"">$(& $level 0 'bullet' '>')</w:abstractNum>"
-        "<w:abstractNum w:abstractNumId=""3"">$(& $level 0 'decimal' '%1.')$(& $level 1 'decimal' '%1.%2')</w:abstractNum>"
+        "<w:abstractNum w:abstractNumId=""3"">$(& $level 0 'decimal' '%1.')$(& $level 1 'lowerLetter' '%2.')</w:abstractNum>"
         '<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="3"/></w:num>'
     ) -join ''
 
@@ -123,14 +103,16 @@ function New-TestWordTemplate {
     $relation = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
     $kind = 'application/vnd.openxmlformats-officedocument.wordprocessingml'
     $head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    $page = '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1134" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/>'
+    $section = "<w:sectPr><w:headerReference w:type=""default"" r:id=""rId3""/>$page</w:sectPr>"
     $parts = [ordered]@{
         '[Content_Types].xml'          = "$head<Types xmlns=""http://schemas.openxmlformats.org/package/2006/content-types""><Default Extension=""rels"" ContentType=""application/vnd.openxmlformats-package.relationships+xml""/><Default Extension=""xml"" ContentType=""application/xml""/><Override PartName=""/word/document.xml"" ContentType=""$kind.template.main+xml""/><Override PartName=""/word/styles.xml"" ContentType=""$kind.styles+xml""/><Override PartName=""/word/numbering.xml"" ContentType=""$kind.numbering+xml""/><Override PartName=""/word/header1.xml"" ContentType=""$kind.header+xml""/></Types>"
         '_rels/.rels'                  = "$head<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships""><Relationship Id=""rId1"" Type=""$relation/officeDocument"" Target=""word/document.xml""/></Relationships>"
         'word/_rels/document.xml.rels' = "$head<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships""><Relationship Id=""rId1"" Type=""$relation/styles"" Target=""styles.xml""/><Relationship Id=""rId2"" Type=""$relation/numbering"" Target=""numbering.xml""/><Relationship Id=""rId3"" Type=""$relation/header"" Target=""header1.xml""/></Relationships>"
-        'word/document.xml'            = "$head<w:document xmlns:w=""$main"" xmlns:r=""$relation""><w:body>$body</w:body></w:document>"
+        'word/document.xml'            = "$head<w:document xmlns:w=""$main"" xmlns:r=""$relation""><w:body>$($Body -join '')$section</w:body></w:document>"
         'word/styles.xml'              = "$head<w:styles xmlns:w=""$main"">$styles</w:styles>"
         'word/numbering.xml'           = "$head<w:numbering xmlns:w=""$main"">$numbering</w:numbering>"
-        'word/header1.xml'             = "$head<w:hdr xmlns:w=""$main""><w:p>$(& $run 'Letter from ')$(& $control 'Place' (& $run 'Town'))</w:p></w:hdr>"
+        'word/header1.xml'             = "$head<w:hdr xmlns:w=""$main"">$(Get-TestParagraph $Header)</w:hdr>"
     }
 
     Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
@@ -145,6 +127,41 @@ function New-TestWordTemplate {
     finally { $zip.Dispose() }
 
     return $Path
+}
+
+# The template most tests fill: fields a person types into, placeholders outside
+# a block, a block with two heading levels, and a table with a block of its own.
+function New-TestWordTemplate {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Writes a test file into a temporary folder.')]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    $body = @(
+        "<w:p>$(Get-TestControl 'Day held' (Get-TestRun 'dd.mm.yyyy') '<w:date><w:dateFormat w:val="dd.MM.yyyy"/></w:date>')</w:p>"
+        "<w:p>$(Get-TestRun 'In ')$(Get-TestControl 'Place' '<w:r><w:rPr><w:b/></w:rPr><w:t>Town</w:t></w:r>')</w:p>"
+        "<w:p>$(Get-TestControl 'Room' '<w:r><w:rPr><w:rStyle w:val="PlaceholderText"/></w:rPr><w:t>Click to enter</w:t></w:r>' '<w:showingPlcHdr/><w:text/>')</w:p>"
+        Get-TestParagraph 'Meeting {{Meeting}}'
+        Get-TestParagraph '{{Extra}}'
+
+        Get-TestParagraph 'Opening' 'Head1'
+        Get-TestParagraph '{{#each row; level from Item no.}}' 'Note'
+        Get-TestParagraph '{{Sub{split}ject}}' 'Head1'
+        Get-TestParagraph '{{Subject}}' 'Head2'
+        Get-TestParagraph '{{Notes}}' 'Note'
+        Get-TestParagraph '{{Decision}}' 'Marked'
+        Get-TestParagraph '{{Item no.}}{tab}{{Owner}}' 'Reference'
+        Get-TestParagraph '{{/each}}' 'Note'
+        Get-TestParagraph 'Closing' 'Head1'
+
+        Get-TestTable -Row @('No', 'Subject', 'Owner'), @('{{#each row}}{{Item no.}}', '{{Subject}}', '{{Owner}}{{/each}}')
+        Get-TestParagraph 'The end'
+    )
+
+    return (New-TestWordFile -Path $Path -Body $body -Header 'Minutes of {{Meeting}}')
 }
 
 # The XML of one part of a document.

@@ -2,9 +2,6 @@
     Internal: the few things done to the XML of a Word document. Nothing here
     knows what a document is about, and nothing needs Word: a .docx or .dotx is
     a ZIP of XML.
-
-    A paragraph's text is split into segments at its tab stops, which is how a
-    template lays out a line such as  number <tab> text <tab> person.
 #>
 
 # The WordprocessingML namespace.
@@ -228,110 +225,21 @@ function Edit-SpoWordContent {
     }
 }
 
-# Fills the segments of a line, keeping each segment's formatting. -Segment maps
-# a segment number (0 is before the first tab) to its new text; a text with line
-# breaks fills the segment's lines. An empty text clears the segment, symbols
-# included. Segments not named are left as they are.
-function Edit-SpoWordLine {
+# The nearest element of one of the names that holds a node, or is it.
+function Find-SpoWordAncestor {
     [CmdletBinding()]
+    [OutputType([System.Xml.XmlElement])]
     param(
-        [Parameter(Mandatory)]
-        [System.Xml.XmlElement]$Paragraph,
+        [Parameter()]
+        [AllowNull()]
+        $Node,
 
         [Parameter(Mandatory)]
-        [hashtable]$Segment
+        [string]$Name
     )
 
-    # The content of every segment, line by line, in the order of the page.
-    $segments = [System.Collections.Generic.List[object]]::new()
-    $segments.Add([System.Collections.Generic.List[object]]::new())
-    $segments[0].Add([System.Collections.Generic.List[object]]::new())
-
-    # The tab each segment after the first begins at.
-    $tabs = [System.Collections.Generic.List[object]]::new()
-
-    foreach ($run in (Get-SpoWordRun -Node $Paragraph)) {
-        foreach ($child in @($run.ChildNodes)) {
-            switch ($child.LocalName) {
-                'tab' {
-                    $tabs.Add($child)
-                    $segments.Add([System.Collections.Generic.List[object]]::new())
-                    $segments[$segments.Count - 1].Add([System.Collections.Generic.List[object]]::new())
-                }
-                'br' {
-                    $segments[$segments.Count - 1].Add([System.Collections.Generic.List[object]]::new())
-                    $segments[$segments.Count - 1][$segments[$segments.Count - 1].Count - 1].Add($child)
-                }
-                { $_ -in 't', 'sym' } {
-                    $segments[$segments.Count - 1][$segments[$segments.Count - 1].Count - 1].Add($child)
-                }
-            }
-        }
-    }
-
-    foreach ($number in @($Segment.Keys)) {
-        if ($number -ge $segments.Count) { continue }
-        $lines = $segments[$number]
-        $value = [string]$Segment[$number]
-
-        if ($value -eq '') {
-            foreach ($line in $lines) {
-                foreach ($element in $line) { [void]$element.ParentNode.RemoveChild($element) }
-            }
-            continue
-        }
-
-        $wanted = @($value -split "`r?`n")
-        $lastText = $null
-        for ($index = 0; $index -lt $lines.Count; $index++) {
-            $texts = @($lines[$index] | Where-Object { $_.LocalName -eq 't' })
-
-            if ($index -ge $wanted.Count) {
-                foreach ($element in $lines[$index]) { [void]$element.ParentNode.RemoveChild($element) }
-                continue
-            }
-            if ($texts.Count -eq 0) { continue }
-
-            # A leading space in the template, such as after a symbol, stays.
-            $lead = ''
-            if ($texts[0].InnerText -match '^\s+') { $lead = $Matches[0] }
-            $texts[0].InnerText = $lead + $wanted[$index]
-            Add-SpoWordSpace -Element $texts[0]
-            for ($extra = 1; $extra -lt $texts.Count; $extra++) { [void]$texts[$extra].ParentNode.RemoveChild($texts[$extra]) }
-            $lastText = $texts[0]
-        }
-
-        # A segment the template left without text.
-        if (-not $lastText -and @($lines | ForEach-Object { $_ } | Where-Object { $_.LocalName -eq 't' }).Count -eq 0) {
-            $element = $Paragraph.OwnerDocument.CreateElement('w', 't', $script:SpoWordNamespace)
-            Add-SpoWordSpace -Element $element
-            $element.InnerText = $wanted[0]
-            if ($number -gt 0) {
-                [void]$tabs[$number - 1].ParentNode.InsertAfter($element, $tabs[$number - 1])
-            }
-            else {
-                $runs = @(Get-SpoWordRun -Node $Paragraph)
-                $run = if ($runs.Count -gt 0) { $runs[0] } else { Add-SpoWordElement -Parent $Paragraph -Name 'r' }
-                $properties = $run.SelectSingleNode('w:rPr', (Get-SpoWordNamespace -Document $Paragraph.OwnerDocument))
-                if ($properties) { [void]$run.InsertAfter($element, $properties) }
-                else { [void]$run.PrependChild($element) }
-            }
-            $lastText = $element
-            $lines = @(, @($element))
-        }
-
-        # More lines than the template has: after the last one written.
-        if ($wanted.Count -gt $lines.Count -and $lastText) {
-            $after = $lastText
-            for ($index = $lines.Count; $index -lt $wanted.Count; $index++) {
-                $break = $Paragraph.OwnerDocument.CreateElement('w', 'br', $script:SpoWordNamespace)
-                [void]$after.ParentNode.InsertAfter($break, $after)
-                $element = $Paragraph.OwnerDocument.CreateElement('w', 't', $script:SpoWordNamespace)
-                Add-SpoWordSpace -Element $element
-                $element.InnerText = $wanted[$index]
-                [void]$after.ParentNode.InsertAfter($element, $break)
-                $after = $element
-            }
-        }
+    while ($Node -is [System.Xml.XmlElement]) {
+        if ($Node.LocalName -eq $Name -and $Node.NamespaceURI -eq $script:SpoWordNamespace) { return $Node }
+        $Node = $Node.ParentNode
     }
 }

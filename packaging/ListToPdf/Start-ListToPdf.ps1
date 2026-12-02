@@ -222,8 +222,8 @@ if ($missing.Count -gt 0) {
 
 # -- Read the settings -------------------------------------------------------
 $known = @(
-    'SiteUrl', 'ClientId', 'List', 'View', 'Format', 'SortBy', 'GroupByNumber', 'Orientation', 'PaperSize',
-    'Reason', 'OutputFolder', 'Language')
+    'SiteUrl', 'ClientId', 'List', 'View', 'Format', 'Template', 'SortBy', 'GroupByNumber', 'Orientation',
+    'PaperSize', 'Reason', 'OutputFolder', 'Language')
 
 # A SharePoint address can hold a bare & -- which is not legal XML, so a file
 # that was filled in by pasting exactly what was asked for would not parse.
@@ -480,6 +480,9 @@ $view = Get-Setting -Name 'View'
 if ($view) { $arguments += @('-View', $view) }
 
 if ($format) { $arguments += @('-Format', $format) }
+
+$template = (Get-Setting -Name 'Template').Trim('"')
+if ($template) { $arguments += @('-TemplateUrl', $template) }
 
 $sortBy = Get-Setting -Name 'SortBy'
 if ($sortBy) { $arguments += @('-SortBy', $sortBy) }

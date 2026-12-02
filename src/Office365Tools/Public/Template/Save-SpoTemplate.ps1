@@ -20,7 +20,7 @@
 .EXAMPLE
     $template = Save-SpoTemplate -Address 'https://contoso.sharepoint.com/sites/team/Shared%20Documents/Letter.dotx'
 .LINK
-    Get-SpoTemplatePlace
+    New-SpoTemplateDocument
 #>
 function Save-SpoTemplate {
     [CmdletBinding()]
@@ -91,7 +91,7 @@ function Save-SpoTemplate {
     }
 
     $name = ($file -split '/')[-1]
-    Get-PnPFile -Url $file -Path $Destination -FileName $name -AsFile -Force @other
+    Get-PnPFile -Url $file -Path $Destination -Filename $name -AsFile -Force @other
     Write-O365Log (Get-O365String 'Word.Link.Downloaded' $name) 'Info'
 
     return (Join-Path $Destination $name)

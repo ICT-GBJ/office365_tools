@@ -44,15 +44,21 @@
   <!-- Format    what is made of the list:
                  table    a table of the view's columns
                  word     a Word template of your own, filled with the view's
-                          rows. You are asked for the template's address, and
-                          the first time for what goes where; that is kept in
-                          the folder "mappings" beside your copy of this file
-                          and offered again. Needs Word on this computer.
-                          SortBy, GroupByNumber, the page settings, the reason
-                          and the column widths are for the table only.
+                          rows. What goes where is written in the template, as
+                          the guide describes. You fill in the new document in
+                          Word, then the list is written into it. Needs Word on
+                          this computer. SortBy, GroupByNumber, the page
+                          settings, the reason and the column widths are for the
+                          table only.
                  "ask" asks every time; Enter takes the table.
                  Default: ask -->
   <Format>ask</Format>
+
+  <!-- Template  the Word template for "word": its address as your browser shows
+                 it, or a path on this computer. "ask", or empty, asks every
+                 time.
+                 Default: ask -->
+  <Template>ask</Template>
 
   <!-- SortBy    the columns the rows are sorted by, the most important first,
                  separated by commas, named as their headings show them, for

@@ -332,6 +332,13 @@ exit 0
         (Invoke-HandOver -Body '<Format>ask</Format>').Arguments | Should -Not -Contain '-Format'
     }
 
+    It 'passes the template on, and none when it is to be asked' {
+        $address = 'https://contoso.sharepoint.com/sites/team/Docs/Minutes.dotx'
+
+        Get-HandedOver (Invoke-HandOver -Body "<Template>$address</Template>") '-TemplateUrl' | Should -Be $address
+        (Invoke-HandOver -Body '<Template>ask</Template>').Arguments | Should -Not -Contain '-TemplateUrl'
+    }
+
     It 'takes the address of a list typed at its question, and else the site' {
         $address = 'https://contoso.sharepoint.com/sites/team/Lists/Duties/AllItems.aspx'
         $pasted = Invoke-HandOver -Prompting -Typed $address

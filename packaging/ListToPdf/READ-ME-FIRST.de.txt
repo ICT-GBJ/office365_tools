@@ -72,18 +72,20 @@ Eine eigene Word-Vorlage
 Die Zeilen können deine eigene Word-Vorlage ausfüllen, daraus entsteht das PDF.
 Dafür braucht es Word auf deinem Computer.
 
-  - Die Vorlage markiert, was ausgefüllt werden kann: Inhaltssteuerelemente mit
-    Titel (Registerkarte Entwicklertools) und Textmarken um Zeilen oder
-    Tabellenzeilen (Einfügen, Textmarke).
-  - Du fügst die Adresse der Vorlage ein. Die Adresse wird nicht gespeichert.
-  - Beim ersten Mal wirst du gefragt, wohin die Zeilen der Liste sollen, und
-    dann für jede Spalte, wohin darin. Danach sagst du, was an die anderen
-    Stellen kommt. Das wird auf deinem Computer gespeichert und wieder
-    angeboten.
-  - Jeder Wert der Liste steht im Dokument, ausser du lässt seine Spalte weg,
-    und das fertige PDF wird nach jedem einzelnen durchsucht.
-  - Danach beantwortest du, was jedes Mal gefragt wird. Enter behält, was
-    angezeigt wird.
+  - In die Vorlage schreibst du einmal, wohin die Liste kommt: die Überschrift
+    einer Spalte zwischen doppelten geschweiften Klammern, etwa {{Betreff}},
+    und die Zeilen, die sich für jede Zeile wiederholen, zwischen einer Zeile
+    mit {{#je Zeile}} und einer mit {{/je}}.
+  - Du fügst die Adresse der Vorlage ein oder nennst sie in list-to-pdf.xml.
+  - Daraus entsteht ein neues Dokument, das in Word aufgeht. Fülle seine Felder
+    und leeren Zeilen aus, lass stehen, was zwischen {{ }} steht, speichere und
+    schliesse es und drücke Enter.
+  - Die Liste wird in eine Kopie deines Dokuments geschrieben, die neben dem
+    PDF bleibt. Jeder Wert der Liste steht darin, ausser die Vorlage lässt
+    seine Spalte weg, und das fertige PDF wird nach jedem einzelnen durchsucht.
+
+Die Anleitung beschreibt jeden Platzhalter:
+https://gbj-ict.github.io/office365_tools/de/user/tools/
 
 
 Einstellungen

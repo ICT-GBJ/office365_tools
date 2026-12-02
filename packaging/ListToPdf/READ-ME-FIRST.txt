@@ -64,16 +64,20 @@ A Word template of your own
 The rows can fill your own Word template, and the PDF is made from that. It
 needs Word on your computer.
 
-  - The template marks what can be filled: content controls with a title
-    (Developer tab), and bookmarks around lines or table rows (Insert,
-    Bookmark).
-  - You paste the template's address. It is not saved.
-  - The first time, you are asked where the rows of the list go, and then for
-    each column where in them. After that you can say what goes into the other
-    places. This is saved on your computer and offered again.
-  - Every value of the list ends up in the document, unless you leave its column
-    out, and the finished PDF is checked for each one.
-  - Then you answer what is asked each time. Enter keeps what is shown.
+  - You write into the template, once, where the list goes: the heading of a
+    column between double braces, such as {{Subject}}, and the lines that
+    repeat for each row between a line with {{#each row}} and one with
+    {{/each}}.
+  - You paste the template's address, or name it in list-to-pdf.xml.
+  - A new document is made from it and opened in Word. Fill in its fields and
+    empty lines, leave what stands between {{ }} as it is, save and close it,
+    and press Enter.
+  - The list is written into a copy of your document, which is kept beside the
+    PDF. Every value of the list ends up in it, unless the template leaves its
+    column out, and the finished PDF is checked for each one.
+
+The guide describes every placeholder:
+https://gbj-ict.github.io/office365_tools/user/tools/
 
 
 Settings

@@ -545,7 +545,7 @@ machine rather than theirs.
 | **Library health** | `Test-SpoLibraryHealth` `Test-SpoFileName` `Test-SpoPathLength` `Compare-SpoFolder` `ConvertFrom-SpoAddress` `Add-SpoDocument` |
 | **List items** | `Add-SpoListItem` `Update-SpoListItem` `Update-SpoListItemLinkText` `Export-SpoListItem` `Import-SpoListItem` |
 | **Reporting** | `Export-SpoReport` `Export-SpoListPdf` `Get-SpoListView` `Get-SpoListColumnWidth` `Test-SpoPdfContent` |
-| **Word templates** | `Save-SpoTemplate` `Get-SpoTemplatePlace` `Get-SpoViewColumn` `Get-SpoTemplateSuggestion` `Test-SpoTemplateMapping` `Read-SpoTemplateMapping` `Export-SpoTemplateMapping` `Get-SpoTemplateDraft` `Export-SpoTemplateDocument` |
+| **Word templates** | `Save-SpoTemplate` `New-SpoTemplateDocument` `Get-SpoViewColumn` `Get-SpoTemplateDraft` `Export-SpoTemplateDocument` |
 
 Full help for any of them:
 
