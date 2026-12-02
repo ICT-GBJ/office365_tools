@@ -874,7 +874,11 @@ function Edit-SpoWordSpan {
         [void]$element.ParentNode.InsertAfter($next, $break)
         $element = $next
     }
-    if ($suffix) { $element.InnerText += $suffix }
+    if ($suffix) {
+        $element.InnerText += $suffix
+        # What the paragraph says there now, for the placeholder before this one.
+        if ($element -eq $first.Element) { $first.Value = $element.InnerText }
+    }
 }
 
 # Takes away the tabs and spaces an empty value leaves at the end of a line.

@@ -532,6 +532,15 @@ Describe 'Writing a list into a document' {
         $written.Missing | Should -BeNullOrEmpty
     }
 
+    It 'keeps what follows the last of several placeholders in one line' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Subject}}: {{Decision}}, {{Meeting}}.', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Owner, Extra, Day}}'
+
+        $written = Write-TestList -Template $template -Row $script:Rows[1]
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|Invoice: Paid, M-7.')
+    }
+
     It 'writes a date in the format of its placeholder, and looks for that in the PDF' {
         $template = New-TestTemplate -Line 'Note|Held in {{Day:yyyy}}', 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}'
 
