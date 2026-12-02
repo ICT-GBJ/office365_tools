@@ -157,8 +157,9 @@ function Export-SpoTemplateDocument {
     }
     else {
         if (@($written.Cell).Count -gt 0) {
-            # A template may hyphenate, which the check has to allow for.
-            $findings += @(Test-SpoPdfContent -Path $pdf -Cell $written.Cell -AllowHyphenation)
+            # A template may hyphenate, which the check has to allow for. A link
+            # the document holds has to be one in the PDF too.
+            $findings += @(Test-SpoPdfContent -Path $pdf -Cell $written.Cell -AllowHyphenation -Link @($written.Link))
         }
         $result.PageCount = (ConvertFrom-SpoPdfText -Path $pdf).PageCount
         $result.Verified = @($findings | Where-Object { $_.Severity -eq 'Error' -or $_.RuleId -in 'Pdf.NoTextLayer', 'Pdf.ExtractionSuspect' }).Count -eq 0

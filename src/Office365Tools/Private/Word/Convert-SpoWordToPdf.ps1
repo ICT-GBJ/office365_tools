@@ -3,9 +3,10 @@
     Internal: turns a Word document into a PDF, with Word.
 .DESCRIPTION
     Starts a Word of its own, hidden, with macros off and no questions, updates
-    the fields (the file name and page numbers in the footer), saves the PDF and
-    closes that Word again, also after an error. A Word the person has open is
-    left alone.
+    the fields (the file name and page numbers in the footer), exports the PDF
+    and closes that Word again, also after an error. A Word the person has open
+    is left alone. The PDF is exported, not printed: the links of the document
+    are clickable in it.
 .PARAMETER DocumentPath
     The .docx.
 .PARAMETER PdfPath

@@ -332,6 +332,14 @@ text. `{{#if rows}}` around a block writes what stands there, such as a
 heading, only where the block has rows. A row that no block takes is left out, as
 the template says, and is not looked for in the PDF.
 
+The value of a Hyperlink column and a link in rich text (`http`, `https`, `mailto`
+or `tel`, a relative one resolved against the connected site) are written as links
+of the document, with a relationship in `word/_rels/document.xml.rels`, in blue and
+underlined. Word exports the PDF with `ExportAsFixedFormat`, which keeps them, and
+`Export-SpoTemplateDocument` hands every address to `Test-SpoPdfContent -Link`, so
+a link the PDF lost is an error. In a header or footer, which have relationships of
+their own, a link is written as text. The result of the write has them as `Link`.
+
 ## Requirements and limits
 
 **A Chromium-based browser.** Edge, Chrome, Chromium or Brave. Edge is on every

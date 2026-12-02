@@ -193,8 +193,16 @@ the tool says so before you fill in anything. The finished PDF is then searched
 for every value, taken from the list itself. If one is missing, the tool says
 which and tells you not to rely on the file.
 
-Where Word numbers a heading otherwise than the list does, the tool says so. Links
-in rich text become plain text, and a picture becomes its description.
+Where Word numbers a heading otherwise than the list does, the tool says so.
+
+**Links stay links.** The value of a Hyperlink column, and a link in rich text, is
+written as a link that can be clicked, in blue and underlined, with its text or
+description. The PDF is made by Word's own export, not by printing, so the links
+are clickable in it too, and the tool checks that every one of them is in the PDF.
+Only addresses starting with `http`, `https`, `mailto` or `tel` become links; any
+other is written as text, so nothing in a list can make Word open a file or run
+anything. A link in a header or footer is written as text, and a picture becomes
+its description.
 
 ## The Upload checker (double-click)
 

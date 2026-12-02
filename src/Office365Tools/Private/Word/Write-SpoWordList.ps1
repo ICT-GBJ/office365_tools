@@ -51,8 +51,9 @@
 .OUTPUTS
     PSCustomObject with Path, Cell (every text written, for checking the PDF),
     Appended (headings of the columns written below the items), Numbering (rows
-    Word numbers otherwise than the list) and Missing (values that were written
-    nowhere, which is a fault).
+    Word numbers otherwise than the list), Missing (values that were written
+    nowhere, which is a fault) and Link (the addresses written as links in the
+    text of the document, which the PDF has to hold as links).
 .EXAMPLE
     Write-SpoWordList -Document $document -Plan $plan -Resolved $resolved -Row $rows -Column Title -Path $docx
 #>
@@ -93,6 +94,7 @@ function Write-SpoWordList {
     )
 
     $body = $Document.Part['word/document.xml']
+    $script:SpoWordLinkTarget = $Document
     $cells = [System.Collections.Generic.List[object]]::new()
     $written = [System.Collections.Generic.HashSet[string]]::new()
     $appended = [System.Collections.Generic.List[string]]::new()
@@ -305,6 +307,8 @@ function Write-SpoWordList {
         $of = $Resolved.Value[$Body]
         $texts = [System.Collections.Generic.List[string]]::new()
         $paragraphs = [System.Collections.Generic.List[object]]::new()
+        $pieces = [System.Collections.Generic.List[object]]::new()
+        $linked = $false
         $position = 0
         foreach ($record in $Row) {
             $position++
@@ -314,9 +318,14 @@ function Write-SpoWordList {
             if ($texts.Contains($found.Text)) { continue }
             $texts.Add($found.Text)
             foreach ($paragraph in $found.Paragraph) { $paragraphs.Add($paragraph) }
+            if ($pieces.Count -gt 0) { $pieces.Add([pscustomobject]@{ Text = ', '; Bold = $false; Italic = $false; Underline = $false; Link = '' }) }
+            if ($found.HasLink) { $linked = $true; foreach ($piece in $found.Piece) { $pieces.Add($piece) } }
+            else { $pieces.Add([pscustomobject]@{ Text = $found.Text; Bold = $false; Italic = $false; Underline = $false; Link = '' }) }
             & $note 0 $of.Column $found.Text
         }
-        return [pscustomobject]@{ Text = $texts -join ', '; Paragraph = $paragraphs.ToArray() }
+        return [pscustomobject]@{
+            Text = $texts -join ', '; Paragraph = $paragraphs.ToArray(); Piece = $(if ($linked) { $pieces.ToArray() } else { @() }); HasLink = $linked
+        }
     }
 
     # Not Select-Object -Unique, which takes one XML element for any other.
@@ -358,6 +367,7 @@ function Write-SpoWordList {
 
     $full = [System.IO.Path]::GetFullPath($Path)
     Save-SpoWordDocument -Document $Document -Path $full -Part @($Document.Part.Keys | Where-Object { $_ -notin 'word/styles.xml', 'word/numbering.xml' })
+    $script:SpoWordLinkTarget = $null
 
     # What the list holds, written as the document has it, and what else was
     # written: all of it has to be in the PDF.
@@ -372,6 +382,8 @@ function Write-SpoWordList {
         Appended  = $appended.ToArray()
         Numbering = $numbering
         Missing   = $missing
+        # The links the document holds, which the PDF has to have too.
+        Link      = @($Document.Link.Keys | ForEach-Object { [pscustomobject]@{ Href = $_ } })
     }
 }
 
@@ -403,9 +415,19 @@ function Get-SpoWordValue {
     $text = if ($Format -and $value -is [System.IFormattable]) { $value.ToString($Format, [cultureinfo]::CurrentCulture) }
     else { ConvertTo-SpoCellText -Value $value -DateFormat $DateFormat -Html:$rich }
 
+    # Rich text has paragraphs, and a Hyperlink column the one a link makes.
+    $paragraph = @(
+        if ($rich) { ConvertTo-SpoWordText -Value $value -Html -SiteUrl $script:O365State.SiteUrl }
+        elseif (Get-SpoWordLinkValue -Value $value) { ConvertTo-SpoWordText -Value $value }
+    )
+    $linked = @($paragraph | ForEach-Object { $_.Piece } | Where-Object { $_.Link }).Count -gt 0
+
     [pscustomobject]@{
         Text      = "$text".Trim()
-        Paragraph = @(if ($rich) { ConvertTo-SpoWordText -Value $value -Html })
+        Paragraph = $paragraph
+        # Inside a line, a value that has links is written as these pieces.
+        Piece     = @(if ($linked) { ConvertTo-SpoWordInlinePiece -Paragraph $paragraph })
+        HasLink   = $linked
     }
 }
 
@@ -881,6 +903,78 @@ function Edit-SpoWordSpan {
     }
 }
 
+# Replaces a stretch of a paragraph's text with pieces, which may be links: the
+# run that holds the stretch is cut in two, and what is written goes between.
+function Edit-SpoWordSpanPiece {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [System.Xml.XmlElement]$Paragraph,
+
+        # The paragraph's pieces, as Get-SpoWordSegment returns them.
+        [Parameter(Mandatory)]
+        [object[]]$Segment,
+
+        [Parameter(Mandatory)]
+        [int]$Start,
+
+        [Parameter(Mandatory)]
+        [int]$Length,
+
+        [Parameter(Mandatory)]
+        [object[]]$Piece
+    )
+
+    # The text leaves its place to a mark, which is then found again.
+    $mark = "$([char]0xE000)link$([char]0xE001)"
+    Edit-SpoWordSpan -Segment $Segment -Start $Start -Length $Length -Text $mark
+
+    $ns = Get-SpoWordNamespace -Document $Paragraph.OwnerDocument
+    $element = @($Paragraph.SelectNodes('.//w:r/w:t', $ns) | Where-Object { $_.InnerText.Contains($mark) }) | Select-Object -First 1
+    if (-not $element) { return }
+    $run = $element.ParentNode
+    $parent = $run.ParentNode
+
+    $said = $element.InnerText
+    $at = $said.IndexOf($mark)
+    $before = $said.Substring(0, $at)
+    $after = $said.Substring($at + $mark.Length)
+
+    # A link cannot stand in a link, nor where a run is not.
+    if ($parent.LocalName -notin 'p', 'sdtContent', 'ins', 'smartTag') {
+        $element.InnerText = $before + (@($Piece | ForEach-Object { $_.Text }) -join '') + $after
+        return
+    }
+
+    # What follows the mark goes into a run of its own, with the same properties.
+    $tail = $run.CloneNode($false)
+    $properties = $run.SelectSingleNode('w:rPr', $ns)
+    if ($properties) { [void]$tail.AppendChild($properties.CloneNode($true)) }
+    if ($after) {
+        $rest = Add-SpoWordElement -Parent $tail -Name 't'
+        Add-SpoWordSpace -Element $rest
+        $rest.InnerText = $after
+    }
+    $following = @()
+    for ($next = $element.NextSibling; $next; $next = $next.NextSibling) { $following += $next }
+    foreach ($node in $following) { [void]$tail.AppendChild($node) }
+
+    $element.InnerText = $before
+    Add-SpoWordSpace -Element $element
+    foreach ($one in $Segment) { if ($one.Element -eq $element) { $one.Value = $before } }
+
+    $holder = $Paragraph.OwnerDocument.CreateElement('w', 'p', $script:SpoWordNamespace)
+    foreach ($item in $Piece) { Add-SpoWordPiece -Parent $holder -Piece $item -Format $properties }
+
+    $place = $run
+    foreach ($node in @($holder.ChildNodes)) {
+        [void]$parent.InsertAfter($node, $place)
+        $place = $node
+    }
+    if (@($tail.ChildNodes | Where-Object { $_.LocalName -ne 'rPr' }).Count -gt 0) { [void]$parent.InsertAfter($tail, $place) }
+    if (-not $before -and @($run.ChildNodes | Where-Object { $_.LocalName -notin 'rPr', 't' }).Count -eq 0) { [void]$parent.RemoveChild($run) }
+}
+
 # Takes away the tabs and spaces an empty value leaves at the end of a line.
 function Remove-SpoWordTrailingSpace {
     [CmdletBinding(SupportsShouldProcess)]
@@ -964,7 +1058,12 @@ function Edit-SpoWordPlaceholder {
     }
     else {
         for ($i = $found.Count - 1; $i -ge 0; $i--) {
-            Edit-SpoWordSpan -Segment $segments -Start $found[$i].Start -Length $found[$i].Length -Text $values[$i].Text
+            if ($values[$i].PSObject.Properties['HasLink']?.Value) {
+                Edit-SpoWordSpanPiece -Paragraph $Paragraph -Segment $segments -Start $found[$i].Start -Length $found[$i].Length -Piece $values[$i].Piece
+            }
+            else {
+                Edit-SpoWordSpan -Segment $segments -Start $found[$i].Start -Length $found[$i].Length -Text $values[$i].Text
+            }
         }
         if ($filled -lt $found.Count) { Remove-SpoWordTrailingSpace -Paragraph $Paragraph }
     }

@@ -18,9 +18,23 @@ function Read-SpoWordDocument {
     if ([System.IO.Path]::GetExtension($full) -notin '.dotx', '.docx') { throw (& $notWord $null) }
 
     $parts = [ordered]@{}
+    $relationship = $null
     try {
         $zip = [System.IO.Compression.ZipFile]::OpenRead($full)
         try {
+            # What the body points at, where a link needs a place.
+            $entry = $zip.GetEntry('word/_rels/document.xml.rels')
+            if ($entry) {
+                $reader = [System.IO.StreamReader]::new($entry.Open(), [System.Text.Encoding]::UTF8)
+                try {
+                    $relationship = [System.Xml.XmlDocument]::new()
+                    $relationship.XmlResolver = $null
+                    $relationship.PreserveWhitespace = $true
+                    $relationship.LoadXml($reader.ReadToEnd())
+                }
+                finally { $reader.Dispose() }
+            }
+
             # The body first.
             $names = @($zip.Entries | ForEach-Object { $_.FullName } |
                     Where-Object { $_ -match '^word/(document|styles|numbering|header\d*|footer\d*|footnotes|endnotes)\.xml$' } |
@@ -52,10 +66,13 @@ function Read-SpoWordDocument {
     $document = $parts['word/document.xml']
 
     [pscustomobject]@{
-        Path      = $full
-        Part      = $parts
-        Namespace = Get-SpoWordNamespace -Document $document
-        Style     = $(if ($parts.Contains('word/styles.xml')) { Get-SpoWordStyleTable -Document $parts['word/styles.xml'] } else { @{} })
+        Path         = $full
+        Part         = $parts
+        # The relationships of the body, and the addresses links were made for.
+        Relationship = $relationship
+        Link         = [System.Collections.Generic.Dictionary[string, string]]::new()
+        Namespace    = Get-SpoWordNamespace -Document $document
+        Style        = $(if ($parts.Contains('word/styles.xml')) { Get-SpoWordStyleTable -Document $parts['word/styles.xml'] } else { @{} })
     }
 }
 
@@ -171,6 +188,7 @@ function Save-SpoWordDocument {
         }
 
         foreach ($name in $Part) { & $replace $name $Document.Part[$name].OuterXml }
+        if ($Document.Link.Count -gt 0) { & $replace 'word/_rels/document.xml.rels' $Document.Relationship.OuterXml }
 
         # A template becomes a document.
         $reader = [System.IO.StreamReader]::new($zip.GetEntry('[Content_Types].xml').Open(), [System.Text.Encoding]::UTF8)

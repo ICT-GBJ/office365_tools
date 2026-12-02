@@ -203,26 +203,106 @@ function Edit-SpoWordContent {
         }
     }
 
-    foreach ($item in $Piece) {
-        $run = Add-SpoWordElement -Parent $Node -Name 'r'
-        if ($format) { [void]$run.AppendChild($format.CloneNode($true)) }
+    foreach ($item in $Piece) { Add-SpoWordPiece -Parent $Node -Piece $item -Format $format }
+}
 
-        $wanted = @()
-        if ($item.PSObject.Properties['Bold']?.Value) { $wanted += 'b' }
-        if ($item.PSObject.Properties['Italic']?.Value) { $wanted += 'i' }
-        if ($item.PSObject.Properties['Underline']?.Value) { $wanted += 'u' }
-        if ($wanted.Count -gt 0) {
-            $properties = $run.SelectSingleNode('w:rPr', $manager)
-            if (-not $properties) { $properties = Add-SpoWordElement -Parent $run -Name 'rPr' }
-            foreach ($name in $wanted) {
-                if ($properties.SelectSingleNode("w:$name", $manager)) { continue }
-                $element = Add-SpoWordProperty -Properties $properties -Name $name
-                if ($name -eq 'u') { [void]$element.SetAttribute('val', $script:SpoWordNamespace, 'single') }
-            }
-        }
+# Appends one piece to a paragraph, or to the element that holds runs: a run
+# with the formatting given and bold, italic or underlined on top, or a link
+# holding that run. A piece with an address becomes a link where the document can
+# have one and is blue and underlined; elsewhere it stays text.
+function Add-SpoWordPiece {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [System.Xml.XmlElement]$Parent,
 
-        Add-SpoWordText -Run $run -Text ([string]$item.Text)
+        [Parameter(Mandatory)]
+        $Piece,
+
+        # The run properties the run starts from, or nothing.
+        [Parameter()]
+        [AllowNull()]
+        $Format
+    )
+
+    $manager = Get-SpoWordNamespace -Document $Parent.OwnerDocument
+    $address = [string]$Piece.PSObject.Properties['Link']?.Value
+    $id = if ($address) { Get-SpoWordLinkId -Node $Parent -Url $address }
+
+    $holder = $Parent
+    if ($id) {
+        $holder = Add-SpoWordElement -Parent $Parent -Name 'hyperlink'
+        $relation = $Parent.OwnerDocument.CreateAttribute('r', 'id', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships')
+        $relation.Value = $id
+        $null = $holder.Attributes.SetNamedItem($relation)
+        [void]$holder.SetAttribute('history', $script:SpoWordNamespace, '1')
     }
+
+    $run = Add-SpoWordElement -Parent $holder -Name 'r'
+    if ($Format) { [void]$run.AppendChild($Format.CloneNode($true)) }
+
+    $wanted = @()
+    if ($Piece.PSObject.Properties['Bold']?.Value) { $wanted += 'b' }
+    if ($Piece.PSObject.Properties['Italic']?.Value) { $wanted += 'i' }
+    if ($Piece.PSObject.Properties['Underline']?.Value -or $id) { $wanted += 'u' }
+    if ($id) { $wanted += 'color' }
+    if ($wanted.Count -gt 0) {
+        $properties = $run.SelectSingleNode('w:rPr', $manager)
+        if (-not $properties) { $properties = Add-SpoWordElement -Parent $run -Name 'rPr' }
+        foreach ($name in $wanted) {
+            $element = $properties.SelectSingleNode("w:$name", $manager)
+            # A link has the colour of a link, whatever the text around it has.
+            if ($element -and -not ($id -and $name -eq 'color')) { continue }
+            if (-not $element) { $element = Add-SpoWordProperty -Properties $properties -Name $name }
+            if ($name -eq 'u') { [void]$element.SetAttribute('val', $script:SpoWordNamespace, 'single') }
+            if ($name -eq 'color') { [void]$element.SetAttribute('val', $script:SpoWordNamespace, '0563C1') }
+        }
+    }
+
+    Add-SpoWordText -Run $run -Text ([string]$Piece.Text)
+}
+
+# The document the links of the next write are made for, which has the
+# relationships they need. Nothing outside it can hold a link: a header has
+# relationships of its own.
+$script:SpoWordLinkTarget = $null
+
+# The id of the relationship that holds an address, made if there is none yet.
+# Nothing where a link cannot be made, and the text stays text.
+function Get-SpoWordLinkId {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Xml.XmlElement]$Node,
+
+        [Parameter(Mandatory)]
+        [string]$Url
+    )
+
+    $target = $script:SpoWordLinkTarget
+    if (-not $target -or -not $target.Relationship -or $Node.OwnerDocument -ne $target.Part['word/document.xml']) { return }
+
+    $address = $Url -replace ' ', '%20'
+    if ($target.Link.ContainsKey($address)) { return $target.Link[$address] }
+
+    $root = $target.Relationship.DocumentElement
+    $taken = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($relation in $root.ChildNodes) {
+        if ($relation -is [System.Xml.XmlElement]) { [void]$taken.Add($relation.GetAttribute('Id')) }
+    }
+    $number = 1
+    while ($taken.Contains("rIdLink$number")) { $number++ }
+
+    $element = $target.Relationship.CreateElement('Relationship', $root.NamespaceURI)
+    [void]$element.SetAttribute('Id', "rIdLink$number")
+    [void]$element.SetAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink')
+    [void]$element.SetAttribute('Target', $address)
+    [void]$element.SetAttribute('TargetMode', 'External')
+    [void]$root.AppendChild($element)
+
+    $target.Link[$address] = "rIdLink$number"
+    return "rIdLink$number"
 }
 
 # The nearest element of one of the names that holds a node, or is it.

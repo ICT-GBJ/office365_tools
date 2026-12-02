@@ -210,8 +210,16 @@ Tool sagt es, bevor du etwas ausfüllst. Danach wird das fertige PDF nach jedem
 Wert durchsucht, wie er in der Liste steht. Fehlt einer, sagt das Tool welcher und
 rät, dich nicht auf die Datei zu verlassen.
 
-Nummeriert Word eine Überschrift anders als die Liste, sagt das Tool es. Links in
-Rich-Text werden zu reinem Text, ein Bild wird zu seiner Beschreibung.
+Nummeriert Word eine Überschrift anders als die Liste, sagt das Tool es.
+
+**Links bleiben Links.** Der Wert einer Link-Spalte und ein Link in Rich-Text wird
+als anklickbarer Link geschrieben, blau und unterstrichen, mit seinem Text oder
+seiner Beschreibung. Das PDF macht Word mit seinem eigenen Export, ohne zu drucken,
+darum sind die Links auch im PDF anklickbar, und das Tool prüft, dass jeder davon im
+PDF steht. Nur Adressen, die mit `http`, `https`, `mailto` oder `tel` beginnen,
+werden zu Links; jede andere steht als Text, damit nichts in einer Liste Word eine
+Datei öffnen oder etwas ausführen lassen kann. Ein Link in einer Kopf- oder
+Fusszeile steht als Text, ein Bild wird zu seiner Beschreibung.
 
 ## Die Upload-Prüfung (Doppelklick)
 

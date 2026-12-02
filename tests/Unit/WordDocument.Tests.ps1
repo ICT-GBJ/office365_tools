@@ -122,6 +122,26 @@ Describe 'The text of a cell, in a document' {
         }
     }
 
+    It 'keeps the address of a link that can be followed, in rich text and in a Hyperlink column' {
+        InModuleScope Office365Tools {
+            $html = '<p>See <a href="https://example.org/a?x=1&amp;y=2">the <b>plan</b></a>, <a href="/sites/team/f.pdf">file</a>, <a href="javascript:run()">bad</a> and <a href="mailto:a@example.org">mail</a></p>'
+
+            $paragraphs = @(ConvertTo-SpoWordText -Value $html -Html -SiteUrl 'https://contoso.sharepoint.com/sites/team')
+
+            @($paragraphs[0].Piece | Where-Object Link | ForEach-Object { "$($_.Text)=$($_.Link)" }) | Should -Be @(
+                'the =https://example.org/a?x=1&y=2', 'plan=https://example.org/a?x=1&y=2'
+                'file=https://contoso.sharepoint.com/sites/team/f.pdf', 'mail=mailto:a@example.org')
+            ($paragraphs[0].Piece | Where-Object { $_.Text -eq 'bad' }).Link | Should -BeNullOrEmpty
+            ($paragraphs[0].Piece | Where-Object { $_.Text -eq 'plan' }).Bold | Should -BeTrue
+            @(ConvertTo-SpoWordText -Value $html -Html).Piece.Where({ $_.Text -eq 'file' }).Link | Should -BeNullOrEmpty
+
+            $column = ConvertTo-SpoWordText -Value ([pscustomobject]@{ Url = 'https://example.org/x'; Description = 'The plan' })
+            "$($column.Piece[0].Text)=$($column.Piece[0].Link)" | Should -Be 'The plan=https://example.org/x'
+            (ConvertTo-SpoWordText -Value ([pscustomobject]@{ Url = 'https://example.org/x'; Description = '' })).Piece[0].Text | Should -Be 'https://example.org/x'
+            (ConvertTo-SpoWordText -Value ([pscustomobject]@{ Url = 'file:///c:/secret'; Description = 'Plan' })).Piece[0].Link | Should -BeNullOrEmpty
+        }
+    }
+
     It 'drops scripts, styles, pictures and comments' {
         InModuleScope Office365Tools {
             $html = '<style>p{}</style><!-- x --><p>a<img src="https://example.org/track.png"></p><script>run()</script><p>b</p><script>open'
@@ -541,6 +561,87 @@ Describe 'Writing a list into a document' {
         Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|Invoice: Paid, M-7.')
     }
 
+    It 'writes a link from a Hyperlink column as a link the document holds, and says so' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Extra}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Title, Notes, Decision, Owner, Meeting, Day}}'
+        $row = $script:Rows[0].PSObject.Copy()
+        $row.Extra = [pscustomobject]@{ Url = 'https://example.org/plan'; Description = 'The plan' }
+
+        $written = Write-TestList -Template $template -Row $row
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|The plan')
+        $xml = Get-TestWordPart -Path $written.Path
+        $xml | Should -Match '<w:hyperlink [^>]*r:id="rIdLink1"[^>]*><w:r><w:rPr><w:color w:val="0563C1" ?/><w:u w:val="single" ?/></w:rPr><w:t[^>]*>The plan</w:t></w:r></w:hyperlink>'
+        Get-TestWordPart -Path $written.Path -Name 'word/_rels/document.xml.rels' |
+            Should -Match 'Target="https://example.org/plan"'
+        @($written.Link.Href) | Should -Be @('https://example.org/plan')
+        $written.Missing | Should -BeNullOrEmpty
+        $written.Cell.Text | Should -Contain 'The plan'
+    }
+
+    It 'writes a link between the text around it, whichever placeholder comes first' -ForEach @(
+        @{ Line = 'See {{Extra}} now, {{Meeting}}.'; Expected = 'Note|See The plan now, M-7.' }
+        @{ Line = '{{Meeting}} then {{Extra}}'; Expected = 'Note|M-7 then The plan' }
+        @{ Line = '{{Extra}}'; Expected = 'Note|The plan' }
+        @{ Line = '{{Extra}} and {{Extra}}'; Expected = 'Note|The plan and The plan' }
+    ) {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', "Note|$Line", 'Note|{{/each}}',
+        'Note|{{#without Nr, Title, Notes, Decision, Owner, Meeting, Day}}'
+        $row = $script:Rows[0].PSObject.Copy()
+        $row.Extra = [pscustomobject]@{ Url = 'https://example.org/plan'; Description = 'The plan' }
+
+        $written = Write-TestList -Template $template -Row $row
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @($Expected)
+        $xml = Get-TestWordPart -Path $written.Path
+        [regex]::Matches($xml, '<w:hyperlink ').Count | Should -Be ([regex]::Matches($Line, 'Extra').Count)
+        # The same address is one relationship.
+        [regex]::Matches((Get-TestWordPart -Path $written.Path -Name 'word/_rels/document.xml.rels'), 'rIdLink').Count | Should -Be 1
+        $written.Missing | Should -BeNullOrEmpty
+    }
+
+    It 'keeps the links of rich text where they stand in it' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Notes}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Title, Decision, Owner, Meeting, Extra, Day}}'
+        $row = $script:Rows[0].PSObject.Copy()
+        $row.Notes = '<p>Read <a href="https://example.org/doc">the <i>doc</i></a> now</p><p>Then <a href="https://example.org/two">two</a></p>'
+
+        $written = Write-TestList -Template $template -Row $row
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|Read the doc now', 'Note|Then two')
+        $xml = Get-TestWordPart -Path $written.Path
+        [regex]::Matches($xml, '<w:hyperlink ').Count | Should -Be 3
+        @($written.Link.Href | Sort-Object) | Should -Be @('https://example.org/doc', 'https://example.org/two')
+        $written.Cell.Text | Should -Contain 'Read the doc now'
+    }
+
+    It 'writes a link in a header as text, which has no place for one' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Decision, Owner, Meeting, Day}}' -Header 'See {{Extra}}'
+        $row = $script:Rows[0].PSObject.Copy()
+        $row.Extra = [pscustomobject]@{ Url = 'https://example.org/plan'; Description = 'The plan' }
+
+        $written = Write-TestList -Template $template -Row $row
+
+        Get-TestWordParagraph -Path $written.Path -Name 'word/header1.xml' | Should -Be @('Normal|See The plan')
+        Get-TestWordPart -Path $written.Path -Name 'word/header1.xml' | Should -Not -BeLike '*hyperlink*'
+        $written.Link | Should -BeNullOrEmpty
+    }
+
+    It 'writes an address that cannot be followed as text, and touches nothing when there is no link' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Extra}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Title, Notes, Decision, Owner, Meeting, Day}}'
+        $row = $script:Rows[0].PSObject.Copy()
+        $row.Extra = [pscustomobject]@{ Url = 'file:///c:/secret'; Description = 'The plan' }
+
+        $written = Write-TestList -Template $template -Row $row
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|The plan')
+        Get-TestWordPart -Path $written.Path | Should -Not -BeLike '*hyperlink*'
+        Get-TestWordPart -Path $written.Path -Name 'word/_rels/document.xml.rels' | Should -Be (Get-TestWordPart -Path $script:Template -Name 'word/_rels/document.xml.rels')
+        $written.Link | Should -BeNullOrEmpty
+    }
+
     It 'writes a date in the format of its placeholder, and looks for that in the PDF' {
         $template = New-TestTemplate -Line 'Note|Held in {{Day:yyyy}}', 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}'
 
@@ -725,6 +826,32 @@ Describe 'Export-SpoTemplateDocument' {
             'The list numbers an item 10, which the document numbers 4.'
             'These fields of the document are not filled in: Room'
         )
+    }
+
+    It 'asks the PDF check for the links the document holds' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Extra}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Title, Notes, Decision, Owner, Meeting, Day}}'
+        $row = $script:Rows[0].PSObject.Copy()
+        $row.Extra = [pscustomobject]@{ Url = 'https://example.org/plan'; Description = 'The plan' }
+        $global:WordRows = @($row)
+        $global:WordLinks = @()
+        Mock -ModuleName Office365Tools Test-SpoPdfContent { $global:WordLinks = @($Link) }
+        $filled = New-SpoTemplateDocument -TemplatePath $template -Path (Join-Path $script:Out 'links.docx')
+
+        $null = Export-SpoTemplateDocument -Draft (Get-SpoTemplateDraft -Library Duties -Path $filled) -Path (Join-Path $script:Out 'links.pdf')
+
+        @($global:WordLinks.Href) | Should -Be @('https://example.org/plan')
+        Remove-Variable -Name WordLinks -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    It 'asks for no link where the document holds none' {
+        $global:WordLinks = @('none')
+        Mock -ModuleName Office365Tools Test-SpoPdfContent { $global:WordLinks = @($Link) }
+
+        $null = Export-SpoTemplateDocument -Draft $script:Draft -Path (Join-Path $script:Out 'nolink.pdf')
+
+        $global:WordLinks | Should -BeNullOrEmpty
+        Remove-Variable -Name WordLinks -Scope Global -ErrorAction SilentlyContinue
     }
 
     It 'reports a text missing from the PDF as not verified' {
