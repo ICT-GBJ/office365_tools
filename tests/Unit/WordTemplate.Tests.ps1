@@ -1,4 +1,4 @@
-<#
+﻿<#
     Reading the placeholders of a Word template, making a document from one, and
     fetching one from SharePoint.
 
@@ -174,6 +174,29 @@ Describe 'The placeholders of a template' {
         }
     }
 
+    It 'reads <Body> as a column that is <Operator> <Expected>' -ForEach @(
+        @{ Body = '#wenn Spalte ist nicht n/a'; Column = 'Spalte'; Operator = 'IsNot'; Expected = 'n/a' }
+        @{ Body = '#wenn Spalte ist Wert'; Column = 'Spalte'; Operator = 'Is'; Expected = 'Wert' }
+        @{ Body = '#if Column is not done'; Column = 'Column'; Operator = 'IsNot'; Expected = 'done' }
+        @{ Body = '#if Column is Done'; Column = 'Column'; Operator = 'Is'; Expected = 'Done' }
+        @{ Body = '# if  Item no.   IS   two words '; Column = 'Item no.'; Operator = 'Is'; Expected = 'two words' }
+        @{ Body = '#wenn Status ist nichts'; Column = 'Status'; Operator = 'Is'; Expected = 'nichts' }
+        @{ Body = '#wenn Status ist "zwei Wörter"'; Column = 'Status'; Operator = 'Is'; Expected = 'zwei Wörter' }
+        @{ Body = "#wenn Status ist nicht $([char]0x201E)offen$([char]0x201C)"; Column = 'Status'; Operator = 'IsNot'; Expected = 'offen' }
+        @{ Body = '#wenn Status'; Column = 'Status'; Operator = ''; Expected = '' }
+        @{ Body = '#wenn Zeilen'; Column = 'Zeilen'; Operator = ''; Expected = '' }
+    ) {
+        InModuleScope Office365Tools -Parameters @{ Body = $Body; Column = $Column; Operator = $Operator; Expected = $Expected } {
+            param($Body, $Column, $Operator, $Expected)
+            $read = ConvertFrom-SpoWordDirective -Body $Body
+
+            $read.Kind | Should -Be 'If'
+            $read.Condition | Should -Be $Column
+            $read.Operator | Should -Be $Operator
+            $read.Expected | Should -Be $Expected
+        }
+    }
+
     It 'keeps a condition in a block and one around a block' {
         $plan = Get-TestPlan -Body (
             (Get-TestParagraph '{{#if rows}}'),
@@ -285,6 +308,52 @@ Describe 'The column a name means' {
         }
     }
 
+    It 'takes the column of a comparison, also where its name has "is" in it' {
+        $plan = Get-TestPlan -Body (
+            (Get-TestParagraph '{{#each row}}'),
+            (Get-TestParagraph '{{#if Subject is not n/a}}'), (Get-TestParagraph 'a'), (Get-TestParagraph '{{/if}}'),
+            (Get-TestParagraph '{{#if What is next}}'), (Get-TestParagraph 'b'), (Get-TestParagraph '{{/if}}'),
+            (Get-TestParagraph '{{#if What is next is yes}}'), (Get-TestParagraph 'c'), (Get-TestParagraph '{{/if}}'),
+            (Get-TestParagraph '{{/each}}'))
+        $column = @($script:Column) + [pscustomobject]@{ Name = 'Next'; Heading = 'What is next'; InView = $true }
+
+        InModuleScope Office365Tools -Parameters @{ Plan = $plan; Column = $column } {
+            param($Plan, $Column)
+            $resolved = Resolve-SpoWordPlan -Plan $Plan -Column $Column
+
+            $resolved.Problem | Should -BeNullOrEmpty
+            @(1, 2, 3 | ForEach-Object { "$($resolved.Condition[$_].Column)/$($resolved.Condition[$_].Operator)/$($resolved.Condition[$_].Expected)" }) |
+                Should -Be @('Title/IsNot/n/a', 'Next//', 'Next/Is/yes')
+        }
+    }
+
+    It 'says which column a comparison names that the list has not' {
+        $plan = Get-TestPlan -Body (
+            (Get-TestParagraph '{{#each row}}'), (Get-TestParagraph '{{#if Nobody is open}}'), (Get-TestParagraph 'a'),
+            (Get-TestParagraph '{{/if}}'), (Get-TestParagraph '{{/each}}'))
+
+        InModuleScope Office365Tools -Parameters @{ Plan = $plan; Column = $script:Column } {
+            param($Plan, $Column)
+
+            (Resolve-SpoWordPlan -Plan $Plan -Column $Column).Problem | Should -BeLike 'The list has no column for: Nobody.*'
+        }
+    }
+
+    It 'only says that a column left out is not in the view, and takes the others' {
+        $plan = Get-TestPlan -Body (
+            (Get-TestParagraph '{{#without Subject, Other, Nobody, Twice}}'),
+            (Get-TestParagraph '{{#each row}}'), (Get-TestParagraph 'a'), (Get-TestParagraph '{{/each}}'))
+
+        InModuleScope Office365Tools -Parameters @{ Plan = $plan; Column = $script:Column } {
+            param($Plan, $Column)
+            $resolved = Resolve-SpoWordPlan -Plan $Plan -Column $Column
+
+            $resolved.Problem | Should -BeNullOrEmpty
+            $resolved.Without | Should -Be @('Title')
+            $resolved.Absent | Should -Be @('Other', 'Nobody', 'Twice')
+        }
+    }
+
     It 'takes the columns of a filter and of a condition too' {
         $plan = Get-TestPlan -Body (
             (Get-TestParagraph '{{#each row; only where Subject, Nobody}}'), (Get-TestParagraph '{{#if Item no...}}'),
@@ -295,7 +364,7 @@ Describe 'The column a name means' {
             $resolved = Resolve-SpoWordPlan -Plan $Plan -Column $Column
 
             @($resolved.Where[1]) | Should -Be @('Title')
-            $resolved.Condition[1] | Should -Be 'field_2'
+            $resolved.Condition[1].Column | Should -Be 'field_2'
             $resolved.Problem[0] | Should -BeLike 'The list has no column for: Nobody.*'
             @(Get-SpoWordNamedColumn -Resolved $resolved) | Should -Be @('Title', 'field_2')
         }

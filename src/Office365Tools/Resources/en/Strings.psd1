@@ -680,6 +680,7 @@
     'Word.Export.Action'                                       = 'Write {0} row(s) into the document and make a PDF'
     'Word.Export.FilledName'                                   = '{0} (filled)'
     'Word.Export.Wrote'                                        = 'Wrote ''{0}'': {1} row(s), {2} page(s), {3} verification error(s).'
+    'Word.Info.LeftOutAbsent'                                  = 'The template leaves out columns the view does not have, so they are not written anyway: {0}'
     'Word.Link.Downloaded'                                     = 'Downloaded the template ''{0}''.'
     'Word.Link.Sharing'                                        = 'A sharing link (''Copy link'') cannot be opened. Open the template in the browser and copy the address from the address bar, or copy the path in the details of the file.'
     'Word.Link.Unknown'                                        = 'This is not the address of a Word template (.dotx or .docx): {0}'

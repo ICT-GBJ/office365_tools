@@ -14,7 +14,8 @@
     stands outside a block takes each value of the list once.
 
     "only where" makes a block take only the rows that have a value in the
-    columns named. Rows that follow each other with the same number have the
+    columns named. A condition may ask for the text of the value instead, "is" or
+    "is not". Rows that follow each other with the same number have the
     heading of their item once. Lines between #if and #else are written for a row
     that has a value in the column, those between #else and /if for one that has
     none; "#if rows" around a block writes what stands there only if the block
@@ -163,7 +164,7 @@ function Write-SpoWordList {
                         $holds = $true
                         foreach ($need in $block.Condition[$_]) {
                             $said = (Get-SpoWordValue -Record $planned.Row -Column $need.Column -DateFormat $DateFormat -RichText $RichText).Text
-                            if ([bool]$said -ne $need.Holds) { $holds = $false }
+                            if ((Test-SpoWordCondition -Text $said -Operator $need.Operator -Expected $need.Expected) -ne $need.Holds) { $holds = $false }
                         }
                         $holds
                     })
@@ -408,6 +409,30 @@ function Get-SpoWordValue {
     }
 }
 
+# Whether a value meets a condition: it has a value, or it is, or is not, the
+# text asked for. Case, spaces and the kind of dash do not count.
+function Test-SpoWordCondition {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Text,
+
+        # Is or IsNot, or nothing to ask only whether there is a value.
+        [Parameter()]
+        [string]$Operator = '',
+
+        [Parameter()]
+        [string]$Expected = ''
+    )
+
+    if (-not $Operator) { return [bool]$Text }
+
+    $same = (ConvertTo-SpoPlaceholderName -Text $Text) -eq (ConvertTo-SpoPlaceholderName -Text $Expected)
+    return $(if ($Operator -eq 'IsNot') { -not $same } else { $same })
+}
+
 # The format each column is first written in.
 function Get-SpoWordColumnFormat {
     [CmdletBinding()]
@@ -522,7 +547,7 @@ function Get-SpoWordNamedColumn {
         $Resolved.LevelBy.Values
         $Resolved.SortBy.Values | ForEach-Object { $_ }
         $Resolved.Where.Values | ForEach-Object { $_ }
-        $Resolved.Condition.Values
+        $Resolved.Condition.Values | ForEach-Object { $_.Column }
     ) | Where-Object { $_ } | Select-Object -Unique
 }
 
@@ -594,7 +619,8 @@ function Get-SpoWordBlockShape {
                 $holds = if ($place -gt $from -and $place -lt $middle) { $true } elseif ($place -gt $middle -and $place -lt $to) { $false } else { $null }
                 if ($null -eq $holds) { continue }
                 if (-not $needs.ContainsKey($node)) { $needs[$node] = [System.Collections.Generic.List[object]]::new() }
-                $needs[$node].Add([pscustomobject]@{ Column = $Resolved.Condition[$condition.Number]; Holds = $holds })
+                $asks = $Resolved.Condition[$condition.Number]
+                $needs[$node].Add([pscustomobject]@{ Column = $asks.Column; Operator = $asks.Operator; Expected = $asks.Expected; Holds = $holds })
             }
         }
 

@@ -425,6 +425,48 @@ Describe 'Writing a list into a document' {
         $written.Appended | Should -Be @('Item no.')
     }
 
+    It 'asks for the text of the value: <Is>' -ForEach @(
+        @{
+            Is = 'Decision is yes'; Else = 'decision: {{Decision}}'
+            Expected = @('Head1|Last', 'Head1|Invoice', 'Reference|decision: Paid', 'Head1|Party', 'Marked|Yes')
+        }
+        @{
+            Is = 'Decision is not Paid'; Else = 'paid: {{Decision}}'
+            Expected = @('Head1|Last', 'Head1|Invoice', 'Reference|paid: Paid', 'Head1|Party', 'Marked|Yes')
+        }
+        @{
+            Is = 'Decision ist nicht  "PAID"'; Else = 'bezahlt: {{Decision}}'
+            Expected = @('Head1|Last', 'Head1|Invoice', 'Reference|bezahlt: Paid', 'Head1|Party', 'Marked|Yes')
+        }
+    ) {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', "Note|{{#if $Is}}", 'Marked|{{Decision}}',
+        'Note|{{#else}}', "Reference|$Else", 'Note|{{/if}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template
+
+        Get-TestWordParagraph -Path $written.Path | Should -Be $Expected
+        $written.Missing | Should -BeNullOrEmpty
+    }
+
+    It 'takes a value that stands for nothing as no value, and an empty one as none' {
+        $none = $script:Rows[1].PSObject.Copy()
+        $none.Decision = 'n/a'
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Note|{{#if Decision is not n/a}}',
+        'Marked|{{Decision}}', 'Note|{{#else}}', 'Reference|nothing decided: {{Decision}}', 'Note|{{/if}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Owner, Meeting, Extra, Day}}'
+
+        $written = Write-TestList -Template $template -Row @($script:Rows[0], $none, $script:Rows[2])
+
+        # An empty value is not the dash either, so it is written (and is nothing).
+        Get-TestWordParagraph -Path $written.Path | Should -Be @(
+            'Head1|Last'
+            'Head1|Invoice', 'Reference|nothing decided: n/a'
+            'Head1|Party', 'Marked|Yes'
+        )
+        $written.Missing | Should -BeNullOrEmpty
+    }
+
     It 'writes what surrounds a block only where the block has rows' -ForEach @(
         @{ Where = 'Decision'; Expected = @('Head1|Decisions', 'Note|Invoice', 'Note|Party', 'Note|end') }
         @{ Where = 'Extra'; Expected = @('Note|end') }
@@ -566,6 +608,15 @@ Describe 'Get-SpoTemplateDraft' {
         # Item 10 has no decision: there is no item 3 for it, and so no stand-in.
         $draft.Parent | Should -Be @('3')
         $draft.Row.Count | Should -Be 3
+    }
+
+    It 'says that a column the document leaves out is not in the view, and goes on' {
+        $template = New-TestTemplate -Line 'Note|{{#without Nobody, Not shown, Notes}}', 'Note|{{#each row}}', 'Note|{{Subject}}', 'Note|{{/each}}'
+
+        $draft = Get-SpoTemplateDraft -Library Duties -Path $template
+
+        $draft.Absent | Should -Be @('Nobody', 'Not shown')
+        $draft.LeftOut | Should -Be @('Notes')
     }
 
     It 'reads a column the document names and the view does not show' {

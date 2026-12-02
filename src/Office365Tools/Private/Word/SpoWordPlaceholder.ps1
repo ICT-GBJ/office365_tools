@@ -11,11 +11,13 @@
       {{#if Status}} ... {{#else}} ... {{/if}}
                                lines for the rows that have a value in the
                                column, and else those after #else
+      {{#if Status is Done}}   or the rows whose value is, or is not, that text
+      {{#if Files is not n/a}}
       {{#if rows}} ... {{/if}} what stands around a block, only if it has rows
       {{#without Created}}     a column that is not to be in the document
 
-    In German: #je Zeile, Ebene aus, sortiert nach, nur wo, /je, #wenn, #sonst,
-    /wenn, Zeilen and #ohne.
+    In German: #je Zeile, Ebene aus, sortiert nach, nur wo, /je, #wenn, ist, ist
+    nicht, #sonst, /wenn, Zeilen and #ohne.
 
     A column is named by its heading or its internal name. Nothing here knows
     what a list or a template is about.
@@ -57,7 +59,8 @@ function ConvertFrom-SpoWordDirective {
 
     $said = $Body.Trim()
     $result = [ordered]@{
-        Kind = 'Value'; Body = $said; LevelBy = ''; SortBy = @(); Where = @(); Name = @(); Condition = ''; Rows = $false
+        Kind = 'Value'; Body = $said; LevelBy = ''; SortBy = @(); Where = @(); Name = @()
+        Condition = ''; Whole = ''; Operator = ''; Expected = ''; Rows = $false
     }
     $split = { param([string]$Text, [string]$By) @($Text -split $By | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 
@@ -76,8 +79,20 @@ function ConvertFrom-SpoWordDirective {
     elseif ($said -match '^/\s*(je|each)$') { $result.Kind = 'End' }
     elseif ($said -match '^#\s*(wenn|if)\s+(?<name>.+)$') {
         $result.Kind = 'If'
-        $result.Condition = $Matches['name'].Trim()
-        $result.Rows = $result.Condition -match '^(zeilen|rows)$'
+        $whole = $Matches['name'].Trim()
+        $result.Whole = $whole
+        $result.Condition = $whole
+        $result.Rows = $whole -match '^(zeilen|rows)$'
+
+        # A column and what its value is or is not, as it reads at the first "is".
+        # A column that has "is" in its name is looked for where the columns are
+        # known, as Resolve-SpoWordPlan does.
+        $first = if (-not $result.Rows) { Get-SpoWordComparison -Text $whole | Select-Object -First 1 }
+        if ($first) {
+            $result.Condition = $first.Column
+            $result.Operator = $first.Operator
+            $result.Expected = $first.Expected
+        }
     }
     elseif ($said -match '^#\s*(sonst|else)$') { $result.Kind = 'Else' }
     elseif ($said -match '^/\s*(wenn|if)$') { $result.Kind = 'EndIf' }
@@ -90,6 +105,32 @@ function ConvertFrom-SpoWordDirective {
     elseif ($said -match '^[#/]' -or -not $said) { $result.Kind = 'Unknown' }
 
     [pscustomobject]$result
+}
+
+# The ways a condition can be read as a column and what its value is or is not,
+# one for each "is" or "is not" in it ("ist" and "ist nicht" in German), from the
+# first. The text asked for may be in quotes.
+function Get-SpoWordComparison {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Text
+    )
+
+    foreach ($match in [regex]::Matches($Text, '(?<=\S)\s+(?<is>ist\s+nicht|is\s+not|ist|is)\s+(?=\S)', 'IgnoreCase')) {
+        $column = $Text.Substring(0, $match.Index).Trim()
+        $value = $Text.Substring($match.Index + $match.Length).Trim()
+        if ($value -match '^(?:"(?<q>.*)"|''(?<q>.*)''|[\u201C\u201E](?<q>.*)[\u201C\u201D]|[\u2018\u201A](?<q>.*)[\u2018\u2019])$') {
+            $value = $Matches['q']
+        }
+        [pscustomobject]@{
+            Column   = $column
+            Operator = $(if ($match.Groups['is'].Value -match 'nicht|not') { 'IsNot' } else { 'Is' })
+            Expected = $value
+        }
+    }
 }
 
 # The text of a paragraph in the pieces Word keeps it in, with where each begins.
@@ -257,6 +298,7 @@ function Get-SpoWordPlan {
                     $made++
                     $begun.Add([pscustomobject]@{
                             Number = $made; Written = $written; Column = $item.Condition; Rows = $item.Rows
+                            Whole = $item.Whole; Operator = $item.Operator; Expected = $item.Expected
                             If = $paragraph; Else = $null; End = $null
                         })
                 }
@@ -413,6 +455,9 @@ function Get-SpoWordCondition {
             Number    = $one.Number
             Written   = $one.Written
             Column    = $one.Column
+            Whole     = $one.Whole
+            Operator  = $one.Operator
+            Expected  = $one.Expected
             Rows      = $one.Rows
             Block     = $owner
             Surrounds = $surrounds
@@ -506,11 +551,33 @@ function Resolve-SpoWordPlan {
         $sort[$block.Number] = @(foreach ($name in $block.SortBy) { & $find $name })
         $where[$block.Number] = @(foreach ($name in $block.Where) { & $find $name })
     }
+    # Number to the column a condition looks at, and what it asks of its value.
     $condition = @{}
     foreach ($one in $Plan.Condition) {
-        if (-not $one.Rows) { $condition[$one.Number] = "$(& $find $one.Column)" }
+        if ($one.Rows) { continue }
+        # The whole of it may be a column, one that has "is" in its name; else the
+        # first reading that names a column; else the first, to say what is missing.
+        $read = [pscustomobject]@{ Column = $one.Whole; Operator = ''; Expected = '' }
+        if (-not (Find-SpoPlaceholderColumn -Name $one.Whole -Column $Column)) {
+            $ways = @(Get-SpoWordComparison -Text $one.Whole)
+            $read = @($ways | Where-Object { Find-SpoPlaceholderColumn -Name $_.Column -Column $Column }) | Select-Object -First 1
+            if (-not $read) { $read = $ways | Select-Object -First 1 }
+            if (-not $read) { $read = [pscustomobject]@{ Column = $one.Whole; Operator = ''; Expected = '' } }
+        }
+        $condition[$one.Number] = [pscustomobject]@{
+            Column = "$(& $find $read.Column)"; Operator = $read.Operator; Expected = $read.Expected
+        }
     }
-    $without = @(foreach ($name in $Plan.Without) { & $find $name })
+    # A column left out that the view does not have is not printed anyway: that is
+    # said, but is no fault.
+    $absent = [System.Collections.Generic.List[string]]::new()
+    $inView = @($Column | Where-Object { $_.InView })
+    $without = @(foreach ($name in $Plan.Without) {
+            $found = Find-SpoPlaceholderColumn -Name $name -Column $inView
+            if (-not $found) { $absent.Add($name) }
+            elseif ($found.Ambiguous) { $ambiguous.Add($name) }
+            else { $found.Name }
+        })
 
     $problems = @(
         if ($unknown.Count -gt 0) {
@@ -529,6 +596,7 @@ function Resolve-SpoWordPlan {
         Where     = $where
         Condition = $condition
         Without   = @($without | Where-Object { $_ } | Select-Object -Unique)
+        Absent    = @($absent | Select-Object -Unique)
         Problem   = $problems
     }
 }

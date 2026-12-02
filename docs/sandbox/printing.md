@@ -314,7 +314,8 @@ PDF. The document given is not changed.
 
 Every value of every column of the view ends up in the result. A column the
 document names nowhere is written below each item, and the export warns of it;
-`{{#without Column}}` names the columns that are not wanted. The PDF is searched
+`{{#without Column}}` names the columns that are not wanted; one the view does not
+have is only reported (`Absent` of the draft), since it is not written anyway. The PDF is searched
 for every value as the list holds it, so one that got lost on the way is an
 error.
 
@@ -326,7 +327,8 @@ follow each other with the same number share the heading, which is written once.
 
 `only where Column` makes a block take only the rows that have a value in the
 column, and `{{#if Column}}`, `{{#else}}` and `{{/if}}` pick lines by whether the
-row has one. `{{#if rows}}` around a block writes what stands there, such as a
+row has one, or with `{{#if Column is Text}}` and `is not` by whether it is that
+text. `{{#if rows}}` around a block writes what stands there, such as a
 heading, only where the block has rows. A row that no block takes is left out, as
 the template says, and is not looked for in the PDF.
 

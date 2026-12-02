@@ -136,12 +136,13 @@ Each line keeps the style you give it, so the layout and the numbering stay your
 | `{{#each row; sorted by Day, Subject}}` | Sorts the rows. Without it they come by their number, or else as the view has them. |
 | `{{#each row; only where Files}}` | Writes only the rows that have a value in that column, such as the rows with an attachment. |
 | `{{#if Status}}` ... `{{#else}}` ... `{{/if}}` | Inside a block: the lines before `{{#else}}` are written for a row that has a value in that column, the lines after it for a row that has none. `{{#else}}` can be left out. |
+| `{{#if Status is Decided}}` ... `{{#else}}` ... `{{/if}}` | The same, asking for the text of the value: the lines before `{{#else}}` are written for a row whose value is that text. `{{#if Files is not n/a}}` is for a row whose value is not that text, and a row without a value is not it either. Case and extra spaces do not count, and quotes around the text are optional. |
 | `{{#if rows}}` ... `{{/if}}` | Around a block: what stands there, such as a heading, is written only if the block has rows. |
-| `{{#without Created, Modified}}` | Leaves these columns out of the document. |
+| `{{#without Created, Modified}}` | Leaves these columns out of the document. A column the view does not have is not printed anyway: the tool says so and goes on. |
 
 In German the words are `{{#je Zeile; Ebene aus ...; sortiert nach ...; nur wo ...}}`,
-`{{/je}}`, `{{#wenn ...}}`, `{{#sonst}}`, `{{/wenn}}`, `Zeilen` and `{{#ohne ...}}`;
-both work in any language of the tools.
+`{{/je}}`, `{{#wenn ...}}` (with `ist` and `ist nicht` for a comparison), `{{#sonst}}`,
+`{{/wenn}}`, `Zeilen` and `{{#ohne ...}}`; both work in any language of the tools.
 
 Each of `{{#if}}`, `{{#else}}` and `{{/if}}` stands in a line of its own. An item
 that has several rows in the list, such as one line of minutes each, gets its

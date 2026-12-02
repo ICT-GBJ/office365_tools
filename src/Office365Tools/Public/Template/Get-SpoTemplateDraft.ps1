@@ -44,7 +44,8 @@
     RowCount, Column, Header, RichText, Field (every column a placeholder can
     name), Read (the columns read), Block (the columns, levels, sort and filter
     of each block), Outside, Below, LeftOut, Parent (numbers that need a title),
-    Unfilled and Warning.
+    Unfilled, Warning and Absent (columns the document leaves out that the view
+    does not have, which is no fault).
 .EXAMPLE
     $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path ./Letter.docx
     $draft | Format-List Block, Below, Parent, Unfilled
@@ -88,6 +89,10 @@ function Get-SpoTemplateDraft {
     if ($resolved.Problem.Count -gt 0) {
         throw [System.InvalidOperationException]::new((Get-O365String 'Word.Template.Problems' ($resolved.Problem -join ' ')))
     }
+
+    # What the document leaves out and the view does not have is no fault.
+    $absent = @($resolved.Absent)
+    if ($absent.Count -gt 0) { Write-O365Log (Get-O365String 'Word.Info.LeftOutAbsent' ($absent -join ', ')) 'Info' }
 
     # The view's columns, and any other the document names.
     $named = @(Get-SpoWordNamedColumn -Resolved $resolved)
@@ -138,6 +143,7 @@ function Get-SpoTemplateDraft {
         Outside    = @($plan.Value | Where-Object { $_.Block -eq 0 } | ForEach-Object { & $heading $resolved.Value[$_.Body].Column } | Select-Object -Unique)
         Below      = @($placement.Unplaced | ForEach-Object { & $heading $_ })
         LeftOut    = @($resolved.Without | ForEach-Object { & $heading $_ })
+        Absent     = $absent
         Parent     = @($parents | Select-Object -Unique)
         Unfilled   = @(Get-SpoWordUnfilled -Document $document)
         Warning    = $warnings.ToArray()
