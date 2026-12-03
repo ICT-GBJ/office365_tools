@@ -680,6 +680,8 @@
     'Word.Export.Action'                                       = 'Write {0} row(s) into the document and make a PDF'
     'Word.Export.FilledName'                                   = '{0} (filled)'
     'Word.Export.Wrote'                                        = 'Wrote ''{0}'': {1} row(s), {2} page(s), {3} verification error(s).'
+    'Word.Field.NoColumn'                                      = 'The list has no column called: {0}.'
+    'Word.Field.Unknown'                                       = 'The template has no field called: {0}. Its fields are: {1}.'
     'Word.Info.LeftOutAbsent'                                  = 'The template leaves out columns the view does not have, so they are not written anyway: {0}'
     'Word.Link.Downloaded'                                     = 'Downloaded the template ''{0}''.'
     'Word.Link.Sharing'                                        = 'A sharing link (''Copy link'') cannot be opened. Open the template in the browser and copy the address from the address bar, or copy the path in the details of the file.'

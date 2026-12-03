@@ -96,6 +96,8 @@
         # --- Word templates -------------------------------------------------
         'Save-SpoTemplate'
         'New-SpoTemplateDocument'
+        'Get-SpoTemplateField'
+        'Get-SpoTemplateFieldValue'
         'Get-SpoViewColumn'
         'Get-SpoTemplateDraft'
         'Export-SpoTemplateDocument'

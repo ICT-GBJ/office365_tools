@@ -7,8 +7,8 @@
     Nothing here knows what a list or a template is about: what goes where is
     written in the template itself, as placeholders.
 
-    Uses Get-LauncherString, Write-Problem, Read-YesNo, Complete-ToolExport,
-    $NoPrompt and $uploadTo of the script that dot-sources it. The work itself
+    Uses Get-LauncherString, Write-Problem, Read-Choice, Read-YesNo,
+    Complete-ToolExport, $NoPrompt and $uploadTo of the script that dot-sources it. The work itself
     is the module's.
 #>
 
@@ -36,7 +36,11 @@ function Read-TemplateDraft {
         $path = $null
         try {
             $path = Save-SpoTemplate -Address $given
-            return Get-SpoTemplateDraft @Of -Path $path
+            $draft = Get-SpoTemplateDraft @Of -Path $path
+            # What the person gave, which names the template for good: the copy
+            # is made anew at every run.
+            $draft | Add-Member -NotePropertyName Address -NotePropertyValue $given -Force
+            return $draft
         }
         catch {
             if ($NoPrompt) { throw }
@@ -197,6 +201,275 @@ function Wait-FilledDocument {
     }
 }
 
+# -- The fields of the template ------------------------------------------------
+#
+# What a person types into a template, such as the number and the date of a meeting,
+# is mostly the same every time. Where each field gets its text is said once and
+# kept in a small file for that template, in the person's own folder.
+
+# The file the answers for the fields of one template are kept in: one for each
+# template, named by the address the person gave for it.
+function Get-TemplateFieldFile {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Address,
+
+        # The template as it was saved, for the name of the file.
+        [Parameter(Mandatory)]
+        [string]$Template
+    )
+
+    $key = $Address.Trim().Trim('"')
+    $uri = $null
+    if ([uri]::TryCreate($key, [System.UriKind]::Absolute, [ref]$uri) -and $uri.Scheme -eq 'https') {
+        # The file itself; any other address says which file in its query.
+        $path = [uri]::UnescapeDataString($uri.AbsolutePath)
+        if ($path -match '\.(dotx|docx)$') { $key = "$($uri.Host)$path" } else { $key = $uri.AbsoluteUri }
+    }
+    elseif (Test-Path -LiteralPath $key -PathType Leaf) {
+        $key = (Resolve-Path -LiteralPath $key).Path
+    }
+    $key = $key.ToLowerInvariant()
+
+    $bytes = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($key))
+    $hash = [System.BitConverter]::ToString($bytes).Replace('-', '').Substring(0, 12).ToLowerInvariant()
+    $name = [System.IO.Path]::GetFileNameWithoutExtension($Template) -replace '[^\p{L}\p{Nd} _.-]', ''
+    if (-not $name) { $name = 'template' }
+    return (Join-Path (Join-Path (Get-O365SettingsFolder) 'fields') "$name-$hash.json")
+}
+
+# The answers kept in a file, or nothing when there is none or it cannot be read.
+function Read-TemplateFieldMap {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+
+    try {
+        $map = Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+        if ($map -isnot [hashtable] -or $map['fields'] -isnot [hashtable]) { throw 'fields' }
+        return $map
+    }
+    catch {
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Unreadable' $Path)) -ForegroundColor Yellow
+        return
+    }
+}
+
+function Save-TemplateFieldMap {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [hashtable]$Map
+    )
+
+    $null = New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force
+    $Map | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Path -Encoding utf8
+}
+
+# What one field is to say, asked for: a column of the list, a fixed text, a
+# question at every run, or what the template has.
+function Read-TemplateFieldChoice {
+    param(
+        [Parameter(Mandatory)]
+        $Field,
+
+        [Parameter(Mandatory)]
+        $Draft
+    )
+
+    $now = ("$($Field.Text)" -replace '\s+', ' ').Trim()
+    if ($now.Length -gt 40) { $now = $now.Substring(0, 37) + '...' }
+    $kinds = @(
+        (Get-LauncherString 'ListPdf.Word.Fields.Kind.Column'),
+        (Get-LauncherString 'ListPdf.Word.Fields.Kind.Text'),
+        (Get-LauncherString 'ListPdf.Word.Fields.Kind.Ask'),
+        (Get-LauncherString 'ListPdf.Word.Fields.Kind.None')
+    )
+    $chosen = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Fields.Question' $Field.Name $now) -Option $kinds -Default 2
+
+    if ($chosen -eq 0) {
+        $columns = @($Draft.Field | Where-Object { $_.InView })
+        if ($columns.Count -eq 0) { return @{ source = 'none' } }
+        $at = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Fields.Column') -Option @($columns | ForEach-Object { $_.Heading }) -Default 0
+        $entry = @{ source = 'column'; column = $columns[$at].Name; heading = $columns[$at].Heading }
+        Write-Host ''
+        $after = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.After')))".Trim()
+        if ($after) { $entry['after'] = $after }
+        return $entry
+    }
+    if ($chosen -eq 1) {
+        Write-Host ''
+        return @{ source = 'text'; text = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Text')))".Trim() }
+    }
+    if ($chosen -eq 2) {
+        Write-Host ''
+        $entry = @{ source = 'ask'; last = '' }
+        $format = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Format')))".Trim()
+        if ($format) { $entry['format'] = $format }
+        return $entry
+    }
+    return @{ source = 'none' }
+}
+
+# The text of a field, as a line for each name where the field has several, each
+# with the mark the lines of the template start with.
+function ConvertTo-TemplateFieldText {
+    param(
+        [Parameter(Mandatory)]
+        $Field,
+
+        [AllowEmptyString()]
+        [string]$Text
+    )
+
+    if ("$($Field.Text)" -notmatch "`n") { return $Text }
+
+    $mark = "$($Field.Mark)"
+    $lines = @($Text -split '[;\r\n]+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    return (@($lines | ForEach-Object { if ($mark -and -not $_.StartsWith($mark.Trim())) { "$mark$_" } else { $_ } }) -join "`n")
+}
+
+# What the person says at a question that is asked at every run, with what was said
+# last offered. Nothing when there is no answer and nothing was said before.
+function Read-TemplateFieldAnswer {
+    param(
+        [Parameter(Mandatory)]
+        $Field,
+
+        [Parameter(Mandatory)]
+        [hashtable]$Entry
+    )
+
+    $last = "$($Entry['last'])"
+    $format = "$($Entry['format'])"
+    $several = "$($Field.Text)" -match "`n"
+
+    while ($true) {
+        $typed = $last
+        if (-not $NoPrompt) {
+            $hint = if ($several) { ' (' + (Get-LauncherString 'ListPdf.Word.Fields.Names') + ')' } else { '' }
+            Write-Host ''
+            $answer = "$(Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Ask' $Field.Name $last $hint)))".Trim()
+            if ($answer) { $typed = $answer }
+        }
+        if (-not $typed) { return }
+
+        if (-not $format) { return [pscustomobject]@{ Typed = $typed; Text = $typed } }
+
+        $date = [datetime]::MinValue
+        if ([datetime]::TryParse($typed, [cultureinfo]::CurrentCulture, [System.Globalization.DateTimeStyles]::None, [ref]$date)) {
+            return [pscustomobject]@{ Typed = $typed; Text = $date.ToString($format, [cultureinfo]::CurrentCulture) }
+        }
+        if ($NoPrompt) { return }
+        Clear-O365PendingInput
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.NotDate' $typed)) -ForegroundColor Yellow
+        $last = ''
+    }
+}
+
+# The text for each field of the template, from the file for that template: made
+# the first time, with a question for each field, and used as it is after.
+# Returns Value (field to text) and Complete, which is whether nothing is left to
+# type into the document by hand.
+function Resolve-TemplateField {
+    param(
+        [Parameter(Mandatory)]
+        $Draft
+    )
+
+    $none = [pscustomobject]@{ Value = @{}; Complete = $false }
+    $fields = @(Get-SpoTemplateField -Path $Draft.Path)
+    if ($fields.Count -eq 0) { return $none }
+
+    $address = if ($Draft.PSObject.Properties['Address'] -and $Draft.Address) { $Draft.Address } else { $Draft.Path }
+    $file = Get-TemplateFieldFile -Address $address -Template $Draft.Path
+    $map = Read-TemplateFieldMap -Path $file
+
+    if (-not $map) {
+        if ($NoPrompt) { return $none }
+
+        Write-Host ''
+        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Intro' $fields.Count)) -ForegroundColor Cyan
+        $how = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Fields.How') -Default 0 -Option @(
+            (Get-LauncherString 'ListPdf.Word.Fields.How.Here'),
+            (Get-LauncherString 'ListPdf.Word.Fields.How.File'),
+            (Get-LauncherString 'ListPdf.Word.Fields.How.Later')
+        )
+        if ($how -eq 2) { return $none }
+
+        $map = @{ _hint = (Get-LauncherString 'ListPdf.Word.Fields.Hint'); template = "$address"; fields = [ordered]@{} }
+        foreach ($field in $fields) { $map['fields'][$field.Name] = @{ source = 'none' } }
+
+        if ($how -eq 1) {
+            Save-TemplateFieldMap -Path $file -Map $map
+            while ($true) {
+                Write-Host ''
+                Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Edit' $file)) -ForegroundColor Cyan
+                try { Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$file`"" }
+                catch { Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fill.Open' $file)) -ForegroundColor Yellow }
+                $null = Read-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Edited'))
+                $read = Read-TemplateFieldMap -Path $file
+                if ($read) { $map = $read; break }
+            }
+        }
+        else {
+            foreach ($field in $fields) { $map['fields'][$field.Name] = Read-TemplateFieldChoice -Field $field -Draft $Draft }
+            Save-TemplateFieldMap -Path $file -Map $map
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Saved' $file)) -ForegroundColor Gray
+        }
+    }
+    else {
+        # A field the template has since got.
+        $asked = $false
+        foreach ($field in $fields) {
+            if ($map['fields'].ContainsKey($field.Name)) { continue }
+            $map['fields'][$field.Name] = if ($NoPrompt) { @{ source = 'none' } } else { Read-TemplateFieldChoice -Field $field -Draft $Draft }
+            $asked = $true
+        }
+        if ($asked) { Save-TemplateFieldMap -Path $file -Map $map }
+    }
+
+    $value = @{}
+    $complete = $true
+    $changed = $false
+    foreach ($field in $fields) {
+        $entry = $map['fields'][$field.Name]
+        $text = $null
+        $source = if ($entry -is [hashtable]) { "$($entry['source'])" } else { '' }
+
+        if ($source -eq 'text') { $text = ConvertTo-TemplateFieldText -Field $field -Text "$($entry['text'])" }
+        elseif ($source -eq 'column') {
+            try {
+                $found = Get-SpoTemplateFieldValue -Draft $Draft -Column "$($entry['column'])" -After "$($entry['after'])"
+                if ($null -ne $found.Value) {
+                    $text = ConvertTo-TemplateFieldText -Field $field -Text $found.Value
+                    if (@($found.Other).Count -gt 0) {
+                        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Several' $field.Name $found.Value (@($found.Other) -join ', '))) -ForegroundColor Yellow
+                    }
+                }
+            }
+            catch { Write-Host ('  ' + $_.Exception.Message) -ForegroundColor Yellow }
+        }
+        elseif ($source -eq 'ask') {
+            $answer = Read-TemplateFieldAnswer -Field $field -Entry $entry
+            if ($answer) {
+                $text = ConvertTo-TemplateFieldText -Field $field -Text $answer.Text
+                if ("$($entry['last'])" -ne $answer.Typed) { $entry['last'] = $answer.Typed; $changed = $true }
+            }
+        }
+
+        if ($null -ne $text) { $value[$field.Name] = $text } else { $complete = $false }
+    }
+    if ($changed) { Save-TemplateFieldMap -Path $file -Map $map }
+
+    return [pscustomobject]@{ Value = $value; Complete = $complete }
+}
+
 # The Word output from the template to the PDF. Returns the exit code.
 function Invoke-TemplateExport {
     param(
@@ -242,9 +515,16 @@ function Invoke-TemplateExport {
     $folder = $keep
     if ($NoPrompt) { $folder = Join-Path ([System.IO.Path]::GetTempPath()) "o365tools-document-$([guid]::NewGuid().ToString('N'))" }
     $title = "$([System.IO.Path]::GetFileNameWithoutExtension($draft.Path)) $(Get-Date -Format 'yyyy-MM-dd')"
-    $document = New-SpoTemplateDocument -TemplatePath $draft.Path -Path (Get-FreeFileName -Folder $folder -Name $title)
+    $fields = Resolve-TemplateField -Draft $draft
+    $document = New-SpoTemplateDocument -TemplatePath $draft.Path -Path (Get-FreeFileName -Folder $folder -Name $title) -Field $fields.Value
 
-    if ($NoPrompt) { $draft = Get-SpoTemplateDraft @of -Path $document }
+    if ($NoPrompt -or $fields.Complete) {
+        if ($fields.Complete -and -not $NoPrompt) {
+            Write-Host ''
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Complete')) -ForegroundColor Green
+        }
+        $draft = Get-SpoTemplateDraft @of -Path $document
+    }
     else {
         $draft = Wait-FilledDocument -Of $of -Path $document
         if (-not $draft) { return 1 }
