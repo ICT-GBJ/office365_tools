@@ -255,6 +255,15 @@ the tool says so before you fill in anything. The finished PDF is then searched
 for every value, taken from the list itself. If one is missing, the tool says
 which and tells you not to rely on the file.
 
+A value that the template did not write is not in the PDF either. The tool lists
+it with its row (the number of the row in the view, as SharePoint lists it), the
+title of the row, the column, the start of the value, and the address of the list
+item, so that you can open it. The usual cause is a placeholder that is hidden for
+that row, such as one inside `{{#if Column}}` for a row that has no value there,
+where the column stands nowhere else for it. Show the column in the `{{#else}}`
+part or outside the condition, or leave it out with `{{#without Column}}`. The PDF
+itself is made as it is.
+
 Where Word numbers a heading otherwise than the list does, the tool says so.
 
 **Links stay links.** The value of a Hyperlink column, and a link in rich text, is

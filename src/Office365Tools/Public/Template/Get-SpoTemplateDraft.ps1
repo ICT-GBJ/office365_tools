@@ -46,8 +46,8 @@
     name), Read (the columns read), Block (the columns, levels, sort and filter
     of each block), Outside, Below, LeftOut, Parent (numbers that need a title),
     Unfilled, Warning, Absent (columns the document leaves out that the view
-    does not have, which is no fault) and Empty (the texts that stand for no
-    value).
+    does not have, which is no fault), Empty (the texts that stand for no value)
+    and ItemLink (the address of the page of one item, with {ID}).
 .EXAMPLE
     $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path ./Letter.docx
     $draft | Format-List Block, Below, Parent, Unfilled
@@ -149,6 +149,8 @@ function Get-SpoTemplateDraft {
         LeftOut    = @($resolved.Without | ForEach-Object { & $heading $_ })
         Absent     = $absent
         Empty      = @($plan.Empty)
+        # Where one item of the list is shown, with {ID} for its number.
+        ItemLink   = Get-SpoItemLinkTemplate -List $selection.List
         Parent     = @($parents | Select-Object -Unique)
         Unfilled   = @(Get-SpoWordUnfilled -Document $document)
         Warning    = $warnings.ToArray()

@@ -55,7 +55,8 @@
     PSCustomObject with Path, Cell (every text written, for checking the PDF),
     Appended (headings of the columns written below the items), Numbering (rows
     Word numbers otherwise than the list), Missing (values that were written
-    nowhere, which is a fault) and Link (the addresses written as links in the
+    nowhere, which is a fault, each with its Row, Column, Value, Label of the row
+    and Id of the item) and Link (the addresses written as links in the
     text of the document, which the PDF has to hold as links).
 .EXAMPLE
     Write-SpoWordList -Document $document -Plan $plan -Resolved $resolved -Row $rows -Column Title -Path $docx
@@ -364,8 +365,26 @@ function Write-SpoWordList {
             if (-not $taken.Contains($position)) { continue }
             foreach ($name in @($Column | Where-Object { $_ -notin $Resolved.Without })) {
                 if ($written.Contains("$position|$name")) { continue }
-                if (-not (Get-SpoWordValue -Record $record -Column $name -DateFormat $DateFormat -RichText $RichText).Text) { continue }
-                [pscustomobject]@{ Row = $position; Column = & $heading $name }
+                $lost = (Get-SpoWordValue -Record $record -Column $name -DateFormat $DateFormat -RichText $RichText).Text
+                if (-not $lost) { continue }
+
+                # What the row is, to be found in the list: its title, or else the
+                # first of its other columns that says something.
+                $label = ''
+                foreach ($other in @('Title') + @($Column)) {
+                    if ($other -eq $name) { continue }
+                    $said = (Get-SpoWordValue -Record $record -Column $other -DateFormat $DateFormat -RichText $RichText).Text
+                    if ($said) { $label = $said; break }
+                }
+                $short = { param([string]$Text, [int]$Length) $one = ($Text -replace '\s+', ' ').Trim(); if ($one.Length -gt $Length) { $one.Substring(0, $Length - 3) + '...' } else { $one } }
+
+                [pscustomobject]@{
+                    Row    = $position
+                    Column = & $heading $name
+                    Value  = & $short $lost 80
+                    Label  = & $short $label 50
+                    Id     = $record.PSObject.Properties['ID']?.Value
+                }
             }
         })
 

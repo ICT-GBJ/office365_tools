@@ -639,15 +639,27 @@ function Invoke-TemplateExport {
     $errors = @($export.Finding | Where-Object { $_.Severity -eq 'Error' })
     if ($errors.Count -gt 0) {
         # With the start of the value, so it can be looked up in the list.
-        $lines = @($errors | Select-Object -First 8 | ForEach-Object {
+        $lines = @(
+            if (@($errors | Where-Object { $_.RuleId -eq 'Word.NotWritten' }).Count -gt 0) { (Get-LauncherString 'ListPdf.Run.NotWritten.Intro') }
+            $errors | Select-Object -First 8 | ForEach-Object {
                 $about = ''
+                $address = ''
                 $detail = $_.PSObject.Properties['Detail']
-                if ($detail -and $detail.Value -and $detail.Value.PSObject.Properties['Value']) {
-                    $value = ("$($detail.Value.Value)" -replace '\s+', ' ').Trim()
-                    if ($value.Length -gt 60) { $value = $value.Substring(0, 60) + '...' }
-                    $about = "  [$value]"
+                if ($detail -and $detail.Value) {
+                    $given = $detail.Value
+                    $urlOf = $given.PSObject.Properties['Url']
+                    if ($given -is [System.Collections.IDictionary]) { if ($given.Contains('Url')) { $address = "$($given['Url'])" } }
+                    elseif ($urlOf) { $address = "$($urlOf.Value)" }
+
+                    # A value not written says what it is in its message already.
+                    if ($_.RuleId -ne 'Word.NotWritten' -and $given.PSObject.Properties['Value']) {
+                        $value = ("$($given.Value)" -replace '\s+', ' ').Trim()
+                        if ($value.Length -gt 60) { $value = $value.Substring(0, 60) + '...' }
+                        $about = "  [$value]"
+                    }
                 }
                 "$($_.Message)$about"
+                if ($address) { '    ' + (Get-LauncherString 'ListPdf.Run.NotWritten.Item' $address) }
             })
         if ($errors.Count -gt 8) { $lines += (Get-LauncherString 'ListPdf.Run.Unverified.More' ($errors.Count - 8)) }
         $lines += ''

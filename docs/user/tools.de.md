@@ -274,6 +274,15 @@ Tool sagt es, bevor du etwas ausfüllst. Danach wird das fertige PDF nach jedem
 Wert durchsucht, wie er in der Liste steht. Fehlt einer, sagt das Tool welcher und
 rät, dich nicht auf die Datei zu verlassen.
 
+Ein Wert, den die Vorlage nicht geschrieben hat, steht auch nicht im PDF. Das Tool
+listet ihn mit seiner Zeile (die Nummer der Zeile in der Ansicht, wie SharePoint sie
+liefert), dem Titel der Zeile, der Spalte, dem Anfang des Werts und der Adresse des
+Listenelements, damit du es öffnen kannst. Der übliche Grund ist ein Platzhalter, der
+für diese Zeile versteckt ist, etwa einer in `{{#wenn Spalte}}` für eine Zeile ohne
+Wert dort, wenn die Spalte für sie sonst nirgends steht. Zeige die Spalte im Teil
+`{{#sonst}}` oder ausserhalb der Bedingung, oder lass sie mit `{{#ohne Spalte}}` weg.
+Das PDF selbst wird so gemacht, wie es ist.
+
 Nummeriert Word eine Überschrift anders als die Liste, sagt das Tool es.
 
 **Links bleiben Links.** Der Wert einer Link-Spalte und ein Link in Rich-Text wird

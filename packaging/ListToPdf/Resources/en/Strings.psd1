@@ -146,6 +146,8 @@ you the package.'
     'ListPdf.Run.Unverified.Title'       = 'The PDF was written, but {0} value(s) could not be found in it.'
     'ListPdf.Run.Unverified.More'        = '... and {0} more.'
     'ListPdf.Run.Unverified.File'        = 'Do not rely on this file: {0}'
+    'ListPdf.Run.NotWritten.Intro'       = 'Not in the document, so not in the PDF (the row is its number in the view, as SharePoint lists it):'
+    'ListPdf.Run.NotWritten.Item'        = 'List item: {0}'
 
     'ListPdf.Run.Done'                   = 'Done: {0} row(s), {1} column(s), {2} page(s).'
     'ListPdf.Run.NotFullyVerified'       = 'The PDF could not be read back to check it, so it is not confirmed that everything is on it.'

@@ -147,6 +147,8 @@ geschickt hat.'
     'ListPdf.Run.Unverified.Title'       = 'Das PDF wurde geschrieben, aber {0} Wert(e) darin nicht gefunden.'
     'ListPdf.Run.Unverified.More'        = '... und {0} weitere.'
     'ListPdf.Run.Unverified.File'        = 'Verlass dich nicht auf diese Datei: {0}'
+    'ListPdf.Run.NotWritten.Intro'       = 'Nicht im Dokument und damit nicht im PDF (die Zeile ist ihre Nummer in der Ansicht, wie SharePoint sie liefert):'
+    'ListPdf.Run.NotWritten.Item'        = 'Listenelement: {0}'
 
     'ListPdf.Run.Done'                   = 'Fertig: {0} Zeile(n), {1} Spalte(n), {2} Seite(n).'
     'ListPdf.Run.NotFullyVerified'       = 'Das PDF konnte nicht zurückgelesen und geprüft werden, darum ist nicht bestätigt, dass alles darauf steht.'

@@ -146,10 +146,15 @@ function Export-SpoTemplateDocument {
     foreach ($warning in $warnings) { Write-O365Log $warning 'Warning' }
     $result.Warning += $warnings
 
+    # What is not in the document is not in the PDF: the value, the row and the item
+    # it is in, so that it can be found in the list.
     $findings = @(foreach ($lost in $written.Missing) {
+            $url = ''
+            if ($lost.Id -and $Draft.PSObject.Properties['ItemLink'] -and $Draft.ItemLink) { $url = $Draft.ItemLink -replace '\{ID\}', "$($lost.Id)" }
+            $of = if ($lost.Label) { " ($($lost.Label))" } else { '' }
             New-SpoFinding -RuleId 'Word.NotWritten' -Severity Error -Scope Item -Target "$($lost.Row)" -List $Draft.Library `
-                -Message (Get-O365String 'Rule.Word.NotWritten' $lost.Row $lost.Column) `
-                -Detail @{ Row = $lost.Row; Column = $lost.Column }
+                -Message (Get-O365String 'Rule.Word.NotWritten' $lost.Row $of $lost.Column $lost.Value) `
+                -Detail @{ Row = $lost.Row; Column = $lost.Column; Value = $lost.Value; Label = $lost.Label; Id = $lost.Id; Url = $url }
         })
 
     if ($SkipVerification) {

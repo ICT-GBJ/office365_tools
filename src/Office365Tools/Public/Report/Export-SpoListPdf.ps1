@@ -333,28 +333,7 @@ function Export-SpoListPdf {
                     )
                 }
 
-                $displayForm = ''
-                try {
-                    $displayForm = [string](Get-PnPProperty -ClientObject $list -Property DefaultDisplayFormUrl -ErrorAction Stop)
-                }
-                catch {
-                    Write-O365Log (Get-O365String 'Pdf.Export.DisplayFormFailed' $list.Title $_.Exception.Message) 'Info'
-                }
-
-                $site = [string]$script:O365State.SiteUrl
-                $origin = if ($site) { ([uri]$site).GetLeftPart([System.UriPartial]::Authority) } else { '' }
-
-                $template = if ($displayForm -and $origin) {
-                    "$origin$displayForm`?ID={ID}"
-                }
-                elseif ($site) {
-                    # Every list has this route whether or not it has a form of
-                    # its own, so it is the fallback rather than the default.
-                    "$($site.TrimEnd('/'))/_layouts/15/listform.aspx?PageType=4&ListId=$($list.Id)&ID={ID}"
-                }
-                else {
-                    ''
-                }
+                $template = Get-SpoItemLinkTemplate -List $list
 
                 # A caller's own -LinkColumn for the same column wins: it was
                 # asked for explicitly, this was inferred.

@@ -714,5 +714,5 @@
     'Word.Warning.NoNumber'                                    = '{0} row(s) have no number in ''{1}''; they come after the numbered ones.'
     'Word.Warning.Numbering'                                   = 'The list numbers an item {0}, which the document numbers {1}.'
     'Word.Warning.Unfilled'                                    = 'These fields of the document are not filled in: {0}'
-    'Rule.Word.NotWritten'                                     = 'Row {0}: the value of ''{1}'' was not written into the document.'
+    'Rule.Word.NotWritten'                                     = 'Row {0}{1}: ''{2}'' = ''{3}'' is not in the document, so not in the PDF.'
 }

@@ -32,6 +32,9 @@ BeforeAll {
     New-Item -Path $script:Folder -ItemType Directory -Force | Out-Null
     $script:Template = New-TestWordTemplate -Path (Join-Path $script:Folder 'Letter.dotx')
 
+    # The PnP command that says where a list shows one of its items, to be mocked.
+    Set-Item -Path 'function:global:Get-PnPProperty' -Value { param($ClientObject, $Property, $ErrorAction) }
+
     $script:Columns = 'Nr', 'Title', 'Notes', 'Decision', 'Owner', 'Meeting', 'Extra', 'Day'
     $script:Header = @{ Nr = 'Item no.'; Title = 'Subject' }
     $day = [datetime]::new(2026, 11, 19, 0, 0, 0, [System.DateTimeKind]::Unspecified)
@@ -102,6 +105,7 @@ BeforeAll {
 
 AfterAll {
     Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path 'function:global:Get-PnPProperty' -ErrorAction SilentlyContinue
     Remove-Variable -Name WordRows -Scope Global -ErrorAction SilentlyContinue
     Remove-Module Office365Tools -Force -ErrorAction SilentlyContinue
 }
@@ -623,6 +627,42 @@ Describe 'Writing a list into a document' {
         Get-TestWordParagraph -Path $written.Path | Should -Be @('Note|Invoice: Paid, M-7.')
     }
 
+    It 'says of a value that was written nowhere what it is, which row, and which item' {
+        # Owner is shown where there is a decision, and where there is an extra; the
+        # first row has neither, and its owner is nowhere.
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Note|{{#if Decision}}', 'Reference|{{Owner}}',
+        'Note|{{/if}}', 'Note|{{/each}}', 'Note|{{#each row; only where Extra}}', 'Reference|{{Owner}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Decision, Meeting, Extra, Day}}'
+        $row = $script:Rows[1].PSObject.Copy()
+        $row.Decision = ''
+        $row | Add-Member -NotePropertyName ID -NotePropertyValue 42
+
+        $written = Write-TestList -Template $template -Row $row
+
+        $written.Missing.Count | Should -Be 1
+        $written.Missing[0].Row | Should -Be 1
+        $written.Missing[0].Column | Should -Be 'Owner'
+        $written.Missing[0].Value | Should -Be 'Alex Example'
+        $written.Missing[0].Label | Should -Be 'Invoice'
+        $written.Missing[0].Id | Should -Be 42
+    }
+
+    It 'keeps what is said of a long value short, and of a row that has no title says its first column' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{#if Decision}}', 'Reference|{{Notes}}', 'Note|{{/if}}', 'Note|{{/each}}',
+        'Note|{{#each row; only where Extra}}', 'Reference|{{Notes}}', 'Note|{{/each}}', 'Note|{{#without Nr, Title, Decision, Owner, Meeting, Extra, Day}}'
+        $row = $script:Rows[1].PSObject.Copy()
+        $row.Decision = ''
+        $row.Title = ''
+        $row.Notes = 'word ' * 40
+
+        $lost = (Write-TestList -Template $template -Row $row).Missing[0]
+
+        $lost.Value.Length | Should -Be 80
+        $lost.Value | Should -BeLike '*...'
+        $lost.Label | Should -Be '3.1'
+        $lost.Id | Should -BeNullOrEmpty
+    }
+
     It 'writes a link from a Hyperlink column as a link the document holds, and says so' {
         $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Note|{{Extra}}', 'Note|{{/each}}',
         'Note|{{#without Nr, Title, Notes, Decision, Owner, Meeting, Day}}'
@@ -895,6 +935,48 @@ Describe 'Export-SpoTemplateDocument' {
             'The list numbers an item 10, which the document numbers 4.'
             'These fields of the document are not filled in: Room'
         )
+    }
+
+    It 'says of a value that is not in the PDF what it is, where, and the page of its item' {
+        Mock -ModuleName Office365Tools Get-PnPProperty { '/sites/team/Lists/Duties/DispForm.aspx' }
+        InModuleScope Office365Tools { $script:O365State.SiteUrl = 'https://contoso.sharepoint.com/sites/team' }
+        try {
+            $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Note|{{#if Decision}}', 'Reference|{{Owner}}',
+            'Note|{{/if}}', 'Note|{{/each}}', 'Note|{{#each row; only where Extra}}', 'Reference|{{Owner}}', 'Note|{{/each}}',
+            'Note|{{#without Nr, Notes, Decision, Meeting, Extra, Day}}'
+            $row = $script:Rows[1].PSObject.Copy()
+            $row.Decision = ''
+            $row | Add-Member -NotePropertyName ID -NotePropertyValue 42
+            $global:WordRows = @($row)
+            $filled = New-SpoTemplateDocument -TemplatePath $template -Path (Join-Path $script:Out 'lost.docx')
+
+            $draft = Get-SpoTemplateDraft -Library Duties -Path $filled
+            $result = Export-SpoTemplateDocument -Draft $draft -Path (Join-Path $script:Out 'lost.pdf')
+
+            $draft.ItemLink | Should -Be 'https://contoso.sharepoint.com/sites/team/Lists/Duties/DispForm.aspx?ID={ID}'
+            $finding = @($result.Finding | Where-Object RuleId -EQ 'Word.NotWritten')
+            $finding.Count | Should -Be 1
+            $finding[0].Message | Should -Be "Row 1 (Invoice): 'Owner' = 'Alex Example' is not in the document, so not in the PDF."
+            $finding[0].Detail.Url | Should -Be 'https://contoso.sharepoint.com/sites/team/Lists/Duties/DispForm.aspx?ID=42'
+            $result.Verified | Should -BeFalse
+        }
+        finally { InModuleScope Office365Tools { $script:O365State.SiteUrl = $null } }
+    }
+
+    It 'says what it can of a value that is not in the PDF where no site address or item number is known' {
+        $template = New-TestTemplate -Line 'Note|{{#each row}}', 'Head1|{{Subject}}', 'Note|{{#if Decision}}', 'Reference|{{Owner}}',
+        'Note|{{/if}}', 'Note|{{/each}}', 'Note|{{#each row; only where Extra}}', 'Reference|{{Owner}}', 'Note|{{/each}}',
+        'Note|{{#without Nr, Notes, Decision, Meeting, Extra, Day}}'
+        $row = $script:Rows[1].PSObject.Copy()
+        $row.Decision = ''
+        $global:WordRows = @($row)
+        $filled = New-SpoTemplateDocument -TemplatePath $template -Path (Join-Path $script:Out 'nolink.docx')
+
+        $result = Export-SpoTemplateDocument -Draft (Get-SpoTemplateDraft -Library Duties -Path $filled) -Path (Join-Path $script:Out 'nolink.pdf')
+
+        $finding = @($result.Finding | Where-Object RuleId -EQ 'Word.NotWritten')[0]
+        $finding.Message | Should -BeLike "Row 1 (Invoice): 'Owner' = 'Alex Example'*"
+        $finding.Detail.Url | Should -BeNullOrEmpty
     }
 
     It 'asks the PDF check for the links the document holds' {

@@ -58,6 +58,9 @@ BeforeAll {
         New-ToolTemplate -Name $Name -Before @($lines)
     }
 
+    # The PnP command that says where a list shows one of its items, to be mocked.
+    Set-Item -Path 'function:global:Get-PnPProperty' -Value { param($ClientObject, $Property, $ErrorAction) }
+
     $script:Template = New-ToolTemplate
     $script:Today = Get-Date -Format 'yyyy-MM-dd'
     # A control Word still shows the hint of.
@@ -103,6 +106,7 @@ AfterAll {
     $env:O365_SETTINGS_FOLDER = $script:Saved.Settings
     $env:O365_REPORT_FOLDER = $script:Saved.Reports
     Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path 'function:global:Get-PnPProperty' -ErrorAction SilentlyContinue
     Remove-Variable -Name ToolWordAnswers, ToolWordSaid, ToolWordView, ToolWordOpened, ToolWordInWord, ToolWordLock, ToolWordCells -Scope Global -ErrorAction SilentlyContinue
     Remove-Module Office365Tools -Force -ErrorAction SilentlyContinue
 }
@@ -410,6 +414,36 @@ Describe 'The tool, filling a Word template' {
         Get-ToolSaid | Should -BeLike '*"tomorrow" is not a date*'
         $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Date*filled*.docx' | Sort-Object LastWriteTime)
         (Get-SpoTemplateField -Path $files[-1].FullName).Text | Should -Be '26.11.2026'
+    }
+
+    It 'lists a value that is not in the document, so not in the PDF, with the row, the value and the item' {
+        # Day is shown where there are notes, and where the notes are asked for; the
+        # row of the party has none, so its day is nowhere.
+        $body = @(
+            Get-TestParagraph '{{#each row}}' 'Note'
+            Get-TestParagraph '{{Subject}}' 'Head1'
+            Get-TestParagraph '{{#if Notes}}' 'Note'
+            Get-TestParagraph '{{Day}}' 'Note'
+            Get-TestParagraph '{{/if}}' 'Note'
+            Get-TestParagraph '{{/each}}' 'Note'
+            Get-TestParagraph '{{#each row; only where Notes}}' 'Note'
+            Get-TestParagraph '{{Day}}' 'Note'
+            Get-TestParagraph '{{/each}}' 'Note'
+            Get-TestParagraph '{{#without Nr, Notes}}' 'Note'
+        )
+        $lost = New-TestWordFile -Path (Join-Path $script:Folder 'lost.dotx') -Body $body
+        Mock -ModuleName Office365Tools Get-PnPProperty { '/sites/team/Lists/Duties/DispForm.aspx' }
+        Mock -ModuleName Office365Tools Read-SpoListRow {
+            [pscustomobject]@{ ID = 5; Nr = '2'; Title = 'Party'; Notes = ''; Day = '19 November' }
+            [pscustomobject]@{ ID = 6; Nr = '3'; Title = 'Invoice'; Notes = 'paid'; Day = '20 November' }
+        }
+        InModuleScope Office365Tools { $script:O365State.SiteUrl = 'https://contoso.sharepoint.com/sites/team' }
+        try {
+            Invoke-Tool -Arguments @{ TemplateUrl = $lost } -Answer '' | Should -Be 1
+        }
+        finally { InModuleScope Office365Tools { $script:O365State.SiteUrl = $null } }
+
+        Get-ToolSaid | Should -BeLike '*Not in the document, so not in the PDF*Row 1 (Party): ''Day'' = ''19 November'' is not in the document, so not in the PDF.*List item: https://contoso.sharepoint.com/sites/team/Lists/Duties/DispForm.aspx?ID=5*Do not rely on this file*'
     }
 
     It 'goes on without them when told to' {

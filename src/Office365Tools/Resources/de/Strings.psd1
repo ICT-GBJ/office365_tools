@@ -714,5 +714,5 @@
     'Word.Warning.NoNumber'                                    = '{0} Zeile(n) haben keine Nummer in ''{1}''; sie stehen nach den nummerierten.'
     'Word.Warning.Numbering'                                   = 'Die Liste nummeriert einen Punkt {0}, das Dokument nummeriert ihn {1}.'
     'Word.Warning.Unfilled'                                    = 'Diese Felder des Dokuments sind nicht ausgefüllt: {0}'
-    'Rule.Word.NotWritten'                                     = 'Zeile {0}: der Wert von ''{1}'' wurde nicht in das Dokument geschrieben.'
+    'Rule.Word.NotWritten'                                     = 'Zeile {0}{1}: ''{2}'' = ''{3}'' steht nicht im Dokument und damit nicht im PDF.'
 }
