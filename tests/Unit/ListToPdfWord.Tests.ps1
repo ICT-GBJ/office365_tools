@@ -43,6 +43,21 @@ BeforeAll {
         New-TestWordFile -Path (Join-Path $script:Folder "$Name.dotx") -Body $body
     }
 
+    # A template with fields that have a title, each with the text it says in the
+    # template, such as the place and the names present.
+    function New-FieldTemplate {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+            'PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Writes a test file into a temporary folder.')]
+        param([string]$Name, [string[]]$Field)
+
+        $says = @{ Present = '- [NAME]{br}- [NAME]'; Chair = 'CHAIR' }
+        $lines = foreach ($one in $Field) {
+            $text = if ($says.ContainsKey($one)) { $says[$one] } else { $one.ToUpperInvariant() }
+            "<w:p>$(Get-TestControl $one (Get-TestRun $text) '<w:text/>')</w:p>"
+        }
+        New-ToolTemplate -Name $Name -Before @($lines)
+    }
+
     $script:Template = New-ToolTemplate
     $script:Today = Get-Date -Format 'yyyy-MM-dd'
     # A control Word still shows the hint of.
@@ -95,7 +110,7 @@ AfterAll {
 Describe 'The tool, filling a Word template' {
 
     BeforeEach {
-        Remove-Item -LiteralPath $script:Out, $env:O365_REPORT_FOLDER -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $script:Out, $env:O365_REPORT_FOLDER, (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -Recurse -Force -ErrorAction SilentlyContinue
 
         $global:ToolWordAnswers = [System.Collections.Generic.Queue[string]]::new()
         $global:ToolWordSaid = [System.Collections.Generic.List[string]]::new()
@@ -209,17 +224,198 @@ Describe 'The tool, filling a Word template' {
         $global:ToolWordInWord.Enqueue($unfilled)
         $global:ToolWordInWord.Enqueue($script:Template)
 
-        # Enter, no to going on, Enter again, the title.
-        Invoke-Tool -Arguments @{ TemplateUrl = $unfilled } -Answer '', 'n', '', '' | Should -Be 0
+        # Not now for the fields, Enter, no to going on, Enter again, the title.
+        Invoke-Tool -Arguments @{ TemplateUrl = $unfilled } -Answer '3', '', 'n', '', '' | Should -Be 0
 
         $global:ToolWordOpened.Count | Should -Be 2
         Get-ToolSaid | Should -BeLike '*not filled in yet: Place*'
     }
 
+
+    # -- The fields of a template ------------------------------------------------
+
+    It 'asks once where each field gets its text, keeps the answers and writes them into the document' {
+        $fields = New-FieldTemplate -Name 'Fields' -Field 'Number', 'Place', 'Date', 'Present', 'Chair'
+
+        # Decide here; the number from the column Day, after "19"; a fixed place; the
+        # date and the names asked at every run, the date as a form; the chair left.
+        # Then the answers to the two questions, the document saved, the title of 3.
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '1', '4', '19', '2', 'Town hall', '3', 'dd.MM.yyyy', '3', '', '4',
+        '2026-11-26', 'Pat; Alex', '', 'Finance' | Should -Be 0
+
+        $map = Get-Content -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -Filter '*.json').FullName -Raw | ConvertFrom-Json
+        $map.fields.Number.column | Should -Be 'Day'
+        $map.fields.Number.after | Should -Be '19'
+        $map.fields.Place.text | Should -Be 'Town hall'
+        $map.fields.Date.format | Should -Be 'dd.MM.yyyy'
+        $map.fields.Date.last | Should -Be '2026-11-26'
+        $map.fields.Present.last | Should -Be 'Pat; Alex'
+        $map.fields.Chair.source | Should -Be 'none'
+        $map.PSObject.Properties.Name | Should -Be @('template', 'fields')
+
+        $document = Join-Path $script:Out "Fields $($script:Today).docx"
+        $said = @(Get-SpoTemplateField -Path $document | ForEach-Object { "$($_.Name)=$($_.Text -replace "`n", '/')" })
+        $said | Should -Be @('Number=November', 'Place=Town hall', 'Date=26.11.2026', 'Present=- Pat/- Alex', 'Chair=CHAIR')
+        Get-ToolSaid | Should -BeLike '*Kept in*fields*'
+    }
+
+    It 'uses the answers without asking the next time, and asks only what is to be asked at every run' {
+        $fields = New-FieldTemplate -Name 'Again' -Field 'Place', 'Date', 'Chair'
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '2', 'Town hall', '3', 'dd.MM.yyyy', '4', '2026-11-26', '', 'Finance' | Should -Be 0
+        $global:ToolWordSaid.Clear()
+
+        # Enter takes the last date; nothing else is asked but the save and the title.
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '', 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -Not -BeLike '*where does its text come from*'
+        $global:ToolWordAnswers.Count | Should -Be 0
+        $fresh = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Again*.docx' | Where-Object Name -NotLike '*filled*' | Sort-Object LastWriteTime)[-1]
+        @(Get-SpoTemplateField -Path $fresh.FullName | ForEach-Object { "$($_.Name)=$($_.Text)" }) | Should -Be @('Place=Town hall', 'Date=26.11.2026', 'Chair=CHAIR')
+    }
+
+    It 'does not open Word when every field is filled' {
+        $fields = New-FieldTemplate -Name 'Whole' -Field 'Place', 'Present'
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '2', 'Town hall', '3', '', 'Pat; Alex', 'Finance' | Should -Be 0
+
+        $global:ToolWordOpened.Count | Should -Be 0
+        Get-ToolSaid | Should -BeLike '*Every field is filled in*'
+        Join-Path $script:Out "Whole $($script:Today).pdf" | Should -Exist
+        @(Get-SpoTemplateField -Path (Join-Path $script:Out "Whole $($script:Today).docx") | ForEach-Object { $_.Text -replace "`n", '/' }) | Should -Be @('Town hall', '- Pat/- Alex')
+    }
+
+    It 'asks nothing when nobody is asked, uses what is kept, and keeps the last answer for the questions' {
+        $fields = New-FieldTemplate -Name 'Quiet' -Field 'Place', 'Present'
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '2', 'Town hall', '3', '', 'Pat; Alex', 'Finance' | Should -Be 0
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields; NoPrompt = $true } | Should -Be 0
+
+        $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Quiet*filled*.docx' | Sort-Object LastWriteTime)
+        @(Get-SpoTemplateField -Path $files[-1].FullName | ForEach-Object { $_.Text -replace "`n", '/' }) | Should -Be @('Town hall', '- Pat/- Alex')
+    }
+
+    It 'leaves the fields to Word where nothing is asked and nothing is kept' {
+        $fields = New-FieldTemplate -Name 'Nothing' -Field 'Place'
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields; NoPrompt = $true } | Should -Be 0
+
+        @(Get-ChildItem -LiteralPath (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
+    }
+
+    It 'asks again next time after "not now", and makes no file' {
+        $fields = New-FieldTemplate -Name 'Later' -Field 'Place'
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '3', '', 'Finance' | Should -Be 0
+
+        @(Get-ChildItem -LiteralPath (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
+        $global:ToolWordOpened.Count | Should -Be 1
+    }
+
+    It 'finds a file kept for another copy of the template that has every field, uses it and says so' {
+        $first = New-FieldTemplate -Name 'Original' -Field 'Place', 'Present'
+        Invoke-Tool -Arguments @{ TemplateUrl = $first } -Answer '', '2', 'Town hall', '3', '', 'Pat; Alex', 'Finance' | Should -Be 0
+        $copy = New-FieldTemplate -Name 'Copy' -Field 'Place', 'Present'
+        $global:ToolWordSaid.Clear()
+
+        # Nothing is asked of the fields but the names, which are asked at every run.
+        Invoke-Tool -Arguments @{ TemplateUrl = $copy } -Answer 'Alex', 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -BeLike '*Found and used a file kept before*Original*2 of 2 fields*'
+        Get-ToolSaid | Should -Not -BeLike '*where does its text come from*'
+        Get-ToolSaid | Should -Not -BeLike '*How shall the fields be filled in*'
+        @(Get-ChildItem -LiteralPath (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -Filter '*.json').Count | Should -Be 2
+        $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Copy*filled*.docx' | Sort-Object LastWriteTime)
+        @(Get-SpoTemplateField -Path $files[-1].FullName | ForEach-Object { $_.Text -replace "`n", '/' }) | Should -Be @('Town hall', '- Alex')
+
+        # The copy has a file of its own now, and is not looked for again.
+        $global:ToolWordSaid.Clear()
+        Invoke-Tool -Arguments @{ TemplateUrl = $copy } -Answer '', 'Finance' | Should -Be 0
+        Get-ToolSaid | Should -Not -BeLike '*Found and used*'
+    }
+
+    It 'uses a file found for another copy without a question when nobody is asked' {
+        $first = New-FieldTemplate -Name 'Original' -Field 'Place'
+        Invoke-Tool -Arguments @{ TemplateUrl = $first } -Answer '', '2', 'Town hall', 'Finance' | Should -Be 0
+        $copy = New-FieldTemplate -Name 'Copy' -Field 'Place'
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $copy; NoPrompt = $true } | Should -Be 0
+
+        $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Copy*filled*.docx' | Sort-Object LastWriteTime)
+        (Get-SpoTemplateField -Path $files[-1].FullName).Text | Should -Be 'Town hall'
+    }
+
+    It 'lists files kept that have some of the fields, asks which, and asks for what the file does not know' {
+        $first = New-FieldTemplate -Name 'Original' -Field 'Place', 'Present'
+        Invoke-Tool -Arguments @{ TemplateUrl = $first } -Answer '', '2', 'Town hall', '3', '', 'Pat; Alex', 'Finance' | Should -Be 0
+        $copy = New-FieldTemplate -Name 'Copy' -Field 'Place', 'Present', 'Date'
+        $global:ToolWordSaid.Clear()
+
+        # The file kept is the first; the new field is asked for (fixed text), then
+        # the names that are asked at every run.
+        Invoke-Tool -Arguments @{ TemplateUrl = $copy } -Answer '', '2', '2026-11-26', 'Pat', 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -BeLike '*Files kept before have fields*Use one of them?*Original*2 of 3 fields*None of them*'
+        $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Copy*filled*.docx' | Sort-Object LastWriteTime)
+        @(Get-SpoTemplateField -Path $files[-1].FullName | ForEach-Object { $_.Text -replace "`n", '/' }) | Should -Be @('Town hall', '- Pat', '2026-11-26')
+    }
+
+    It 'goes on with the questions for the fields when none of the files kept is wanted' {
+        $first = New-FieldTemplate -Name 'Original' -Field 'Place', 'Present'
+        Invoke-Tool -Arguments @{ TemplateUrl = $first } -Answer '', '2', 'Town hall', '3', '', 'Pat; Alex', 'Finance' | Should -Be 0
+        $copy = New-FieldTemplate -Name 'Copy' -Field 'Place', 'Present', 'Date'
+        $global:ToolWordSaid.Clear()
+
+        # None of them (the second line of the list), then not now.
+        Invoke-Tool -Arguments @{ TemplateUrl = $copy } -Answer '2', '3', '', 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -BeLike '*None of them*How shall the fields be filled in*'
+        @(Get-ChildItem -LiteralPath (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -Filter '*.json').Count | Should -Be 1
+    }
+
+    It 'makes the file for a person to fill in with every key in it, and takes a text where the source goes' {
+        $fields = New-FieldTemplate -Name 'ByHand' -Field 'Place'
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '2', '', '', 'Finance' | Should -Be 0
+        $file = (Get-ChildItem -LiteralPath (Join-Path $env:O365_SETTINGS_FOLDER 'fields') -Filter '*.json').FullName
+
+        $made = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+        @($made.fields.Place.PSObject.Properties.Name) | Should -Be @('source', 'text', 'column', 'after', 'format')
+        Get-ToolSaid | Should -BeLike '*The file is*user guide*'
+
+        # What a person writes where the source goes.
+        $made.fields.Place.source = 'Town hall'
+        $made | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $file -Encoding utf8
+        $global:ToolWordSaid.Clear()
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -BeLike '*taken as a fixed text*Place*'
+        (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).fields.Place.text | Should -Be 'Town hall'
+        (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).fields.Place.source | Should -Be 'text'
+        $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'ByHand*filled*.docx' | Sort-Object LastWriteTime)
+        (Get-SpoTemplateField -Path $files[-1].FullName).Text | Should -Be 'Town hall'
+    }
+
+    It 'says that a column holds several values, and takes the first' {
+        $fields = New-FieldTemplate -Name 'Several' -Field 'Number'
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '1', '1', '', 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -BeLike '*Number holds several values; 3.1 is taken, not: 2*'
+    }
+
+    It 'asks for a date again that is none' {
+        $fields = New-FieldTemplate -Name 'Date' -Field 'Date'
+
+        Invoke-Tool -Arguments @{ TemplateUrl = $fields } -Answer '', '3', 'dd.MM.yyyy', 'tomorrow', '2026-11-26', 'Finance' | Should -Be 0
+
+        Get-ToolSaid | Should -BeLike '*"tomorrow" is not a date*'
+        $files = @(Get-ChildItem -LiteralPath $script:Out -Filter 'Date*filled*.docx' | Sort-Object LastWriteTime)
+        (Get-SpoTemplateField -Path $files[-1].FullName).Text | Should -Be '26.11.2026'
+    }
+
     It 'goes on without them when told to' {
         $unfilled = New-ToolTemplate -Name 'fields' -Before $script:Empty
 
-        Invoke-Tool -Arguments @{ TemplateUrl = $unfilled } -Answer '', 'y', '' | Should -Be 0
+        Invoke-Tool -Arguments @{ TemplateUrl = $unfilled } -Answer '3', '', 'y', '' | Should -Be 0
 
         $global:ToolWordOpened.Count | Should -Be 1
     }

@@ -112,7 +112,7 @@ function New-TestWordFile {
         'word/document.xml'            = "$head<w:document xmlns:w=""$main"" xmlns:r=""$relation""><w:body>$($Body -join '')$section</w:body></w:document>"
         'word/styles.xml'              = "$head<w:styles xmlns:w=""$main"">$styles</w:styles>"
         'word/numbering.xml'           = "$head<w:numbering xmlns:w=""$main"">$numbering</w:numbering>"
-        'word/header1.xml'             = "$head<w:hdr xmlns:w=""$main"">$(Get-TestParagraph $Header)</w:hdr>"
+        'word/header1.xml'             = "$head<w:hdr xmlns:w=""$main"">$(if ($Header.StartsWith('<')) { $Header } else { Get-TestParagraph $Header })</w:hdr>"
     }
 
     Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue

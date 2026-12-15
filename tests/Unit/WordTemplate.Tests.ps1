@@ -88,6 +88,108 @@ Describe 'New-SpoTemplateDocument' {
     }
 }
 
+Describe 'The fields of a template' {
+
+    BeforeAll {
+        $control = {
+            param($Title, $Text, $Properties = '<w:text/>', $Tag = $Title)
+            "<w:p><w:sdt><w:sdtPr><w:alias w:val=""$Title""/><w:tag w:val=""$Tag""/>$Properties</w:sdtPr><w:sdtContent>$(Get-TestRun $Text)</w:sdtContent></w:sdt></w:p>"
+        }
+        $script:Fields = New-TestWordFile -Path (Join-Path $script:Folder 'fields.dotx') -Body @(
+            (Get-TestParagraph 'Minutes'),
+            (& $control 'Number' 'NUMBER'),
+            (& $control 'Day' 'dd.MM.yyyy' '<w:date><w:dateFormat w:val="dd.MM.yyyy"/></w:date>'),
+            (& $control 'Place' 'PLACE' '<w:showingPlcHdr/><w:text/>'),
+            (& $control 'Present' '- [NAME]{br}- [NAME]{br}- [NAME]' '<w:text w:multiLine="1"/>'),
+            (& $control 'Mixed' '- one{br}two' '<w:text/>'),
+            (& $control 'Remark' 'REMARK' ''),
+            (& $control 'Choice' 'CHOOSE' '<w:dropDownList/>'),
+            (& $control 'Contents' 'TOC' '<w:docPartObj><w:docPartGallery w:val="Table of Contents"/></w:docPartObj>'),
+            (& $control 'Agreed' 'X' '<w:checkbox/>'),
+            (& $control '' 'NOBODY' '<w:text/>' ''),
+            (& $control 'Number' 'NUMBER AGAIN'),
+            '<w:p><w:sdt><w:sdtPr><w:tag w:val="OnlyTag"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>TAG</w:t></w:r></w:sdtContent></w:sdt></w:p>'
+        ) -Header "<w:p><w:sdt><w:sdtPr><w:alias w:val=""Number""/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>IN THE HEADER</w:t></w:r></w:sdtContent></w:sdt></w:p>"
+    }
+
+    It 'lists what a person types into, with the kind of each and how often it stands in the document' {
+        $list = @(Get-SpoTemplateField -Path $script:Fields)
+
+        @($list | ForEach-Object { "$($_.Name)/$($_.Kind)/$($_.Count)" }) | Should -Be @(
+            'Number/text/3', 'Day/date/1', 'Place/text/1', 'Present/text/1', 'Mixed/text/1', 'Remark/rich/1', 'Choice/list/1', 'OnlyTag/text/1')
+        ($list | Where-Object Name -EQ 'Number').Text | Should -Be 'NUMBER'
+    }
+
+    It 'knows the lines of a field and the mark every one of them starts with' {
+        $list = @(Get-SpoTemplateField -Path $script:Fields)
+
+        ($list | Where-Object Name -EQ 'Present').Text | Should -Be "- [NAME]`n- [NAME]`n- [NAME]"
+        ($list | Where-Object Name -EQ 'Present').Mark | Should -Be '- '
+        ($list | Where-Object Name -EQ 'Mixed').Mark | Should -BeNullOrEmpty
+        ($list | Where-Object Name -EQ 'Number').Mark | Should -BeNullOrEmpty
+    }
+
+    It 'writes into every place a field stands, lines as lines, and leaves the rest as it is' {
+        $path = New-SpoTemplateDocument -TemplatePath $script:Fields -Path (Join-Path $script:Folder 'fields-filled.docx') `
+            -Field @{ Number = '12'; Present = "- Pat`n- Alex"; Place = 'Town hall'; Day = '26.11.2026' }
+
+        $after = @(Get-SpoTemplateField -Path $path)
+        ($after | Where-Object Name -EQ 'Number').Text | Should -Be '12'
+        ($after | Where-Object Name -EQ 'Present').Text | Should -Be "- Pat`n- Alex"
+        ($after | Where-Object Name -EQ 'Place').Text | Should -Be 'Town hall'
+        ($after | Where-Object Name -EQ 'Mixed').Text | Should -Be "- one`ntwo"
+        Get-TestWordPart -Path $path -Name 'word/header1.xml' | Should -BeLike '*>12</w:t>*'
+        Get-TestWordPart -Path $path | Should -Not -BeLike '*NUMBER AGAIN*'
+        # The hint is no hint any more.
+        Get-TestWordPart -Path $path | Should -Not -BeLike '*showingPlcHdr*'
+    }
+
+    It 'says which field a name is not, and makes no document' {
+        $path = Join-Path $script:Folder 'fields-not.docx'
+
+        { New-SpoTemplateDocument -TemplatePath $script:Fields -Path $path -Field @{ Nobody = 'x' } } |
+            Should -Throw -ExpectedMessage '*no field called: Nobody. Its fields are: Number, Day, Place*'
+        Test-Path -LiteralPath $path | Should -BeFalse
+    }
+
+    It 'lets a control go that data would write back, and the style of its hint' {
+        $bound = New-TestWordFile -Path (Join-Path $script:Folder 'fields-bound.dotx') -Body @(
+            '<w:p><w:sdt><w:sdtPr><w:alias w:val="Title"/><w:showingPlcHdr/><w:dataBinding w:xpath="/a" w:storeItemID="{1}"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:rPr><w:rStyle w:val="PlaceholderText"/><w:b/></w:rPr><w:t>Click</w:t></w:r></w:sdtContent></w:sdt></w:p>')
+
+        $path = New-SpoTemplateDocument -TemplatePath $bound -Path (Join-Path $script:Folder 'fields-bound.docx') -Field @{ Title = 'Minutes' }
+
+        $xml = Get-TestWordPart -Path $path
+        $xml | Should -Not -BeLike '*dataBinding*'
+        $xml | Should -Not -BeLike '*PlaceholderText*'
+        $xml | Should -BeLike '*<w:b />*>Minutes</w:t>*'
+    }
+
+    It 'takes the text of a column for a field, only what follows a text if asked, and says what else is there' {
+        InModuleScope Office365Tools {
+            $draft = [pscustomobject]@{
+                Field    = @([pscustomobject]@{ Name = 'field_3'; Heading = 'Session'; InView = $true })
+                RichText = @()
+                Row      = @(
+                    [pscustomobject]@{ field_3 = 'S#1234' }, [pscustomobject]@{ field_3 = 'S#1234' }
+                    [pscustomobject]@{ field_3 = '' }, [pscustomobject]@{ field_3 = 'S#1235' }
+                )
+            }
+
+            $both = Get-SpoTemplateFieldValue -Draft $draft -Column session
+            $cut = Get-SpoTemplateFieldValue -Draft $draft -Column field_3 -After '#'
+
+            $both.Value | Should -Be 'S#1234'
+            $both.Other | Should -Be @('S#1235')
+            $both.Count | Should -Be 3
+            $cut.Value | Should -Be '1234'
+            $cut.Other | Should -Be @('1235')
+            (Get-SpoTemplateFieldValue -Draft $draft -Column Session -After 'X').Value | Should -Be 'S#1234'
+            { Get-SpoTemplateFieldValue -Draft $draft -Column Nobody } | Should -Throw -ExpectedMessage '*no column called: Nobody*'
+            (Get-SpoTemplateFieldValue -Draft ([pscustomobject]@{ Field = $draft.Field; RichText = @(); Row = @() }) -Column Session).Value | Should -BeNullOrEmpty
+        }
+    }
+}
+
 Describe 'The placeholders of a template' {
 
     BeforeAll {

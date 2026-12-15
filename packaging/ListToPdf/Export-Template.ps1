@@ -267,8 +267,12 @@ function Save-TemplateFieldMap {
         [hashtable]$Map
     )
 
+    $file = [ordered]@{
+        template = "$($Map['template'])"
+        fields   = $Map['fields']
+    }
     $null = New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force
-    $Map | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Path -Encoding utf8
+    $file | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Path -Encoding utf8
 }
 
 # What one field is to say, asked for: a column of the list, a fixed text, a
@@ -372,6 +376,33 @@ function Read-TemplateFieldAnswer {
     }
 }
 
+# The files kept before for other templates, best fit first, with how many of the
+# fields of this template each has.
+function Get-TemplateFieldKept {
+    param(
+        [Parameter(Mandatory)]
+        [object[]]$Field,
+
+        # The file of this template, which is not one of them.
+        [string]$Except
+    )
+
+    $folder = Join-Path (Get-O365SettingsFolder) 'fields'
+    $found = foreach ($file in @(Get-ChildItem -LiteralPath $folder -Filter '*.json' -ErrorAction SilentlyContinue)) {
+        if ($file.FullName -eq $Except) { continue }
+        try { $map = Get-Content -LiteralPath $file.FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable }
+        catch { continue }
+        if ($map -isnot [hashtable] -or $map['fields'] -isnot [hashtable]) { continue }
+
+        $match = @($Field | Where-Object { $map['fields'].Contains($_.Name) }).Count
+        if ($match -gt 0) {
+            [pscustomobject]@{ File = $file; Map = $map; Match = $match; Template = "$($map['template'])" }
+        }
+    }
+
+    return @($found | Sort-Object @{ Expression = 'Match'; Descending = $true }, @{ Expression = { $_.File.LastWriteTime }; Descending = $true })
+}
+
 # The text for each field of the template, from the file for that template: made
 # the first time, with a question for each field, and used as it is after.
 # Returns Value (field to text) and Complete, which is whether nothing is left to
@@ -390,23 +421,60 @@ function Resolve-TemplateField {
     $file = Get-TemplateFieldFile -Address $address -Template $Draft.Path
     $map = Read-TemplateFieldMap -Path $file
 
+    $made = $false
     if (-not $map) {
-        if ($NoPrompt) { return $none }
+        # A file kept for another copy of the template, which was moved, renamed or
+        # made anew, is looked for in the folder. One that has every field of this
+        # template is used, and the person is told. Else the files that have some
+        # are offered.
+        $kept = @(Get-TemplateFieldKept -Field $fields -Except $file)
+        $whole = @($kept | Where-Object { $_.Match -eq $fields.Count })
+        $chosen = $null
+        if ($whole.Count -eq 1 -or ($NoPrompt -and $whole.Count -gt 1)) { $chosen = $whole[0] }
+        elseif ($NoPrompt) { return $none }
+        elseif ($kept.Count -gt 0) {
+            Write-Host ''
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Found' $fields.Count)) -ForegroundColor Cyan
+            $options = @($kept | ForEach-Object {
+                    Get-LauncherString 'ListPdf.Word.Fields.Kept.Option' $_.File.Name $_.Match $fields.Count $_.Template
+                }) + @(Get-LauncherString 'ListPdf.Word.Fields.Kept.None')
+            $at = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Fields.Kept.Question') -Option $options -Default 0
+            if ($at -lt $kept.Count) { $chosen = $kept[$at] }
+        }
 
-        Write-Host ''
-        Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Intro' $fields.Count)) -ForegroundColor Cyan
-        $how = Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Fields.How') -Default 0 -Option @(
-            (Get-LauncherString 'ListPdf.Word.Fields.How.Here'),
-            (Get-LauncherString 'ListPdf.Word.Fields.How.File'),
-            (Get-LauncherString 'ListPdf.Word.Fields.How.Later')
-        )
-        if ($how -eq 2) { return $none }
+        if ($chosen) {
+            $map = [ordered]@{ template = "$address"; fields = [ordered]@{} }
+            foreach ($field in $fields) {
+                if ($chosen.Map['fields'].Contains($field.Name)) { $map['fields'][$field.Name] = $chosen.Map['fields'][$field.Name] }
+            }
+            $made = $true
+            Write-Host ''
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Used' $chosen.File.FullName $chosen.Match $fields.Count $chosen.Template)) -ForegroundColor Green
+        }
+        else {
+            Write-Host ''
+            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Intro' $fields.Count)) -ForegroundColor Cyan
+            $ways = @('here', 'file', 'later')
+            $labels = @{
+                here  = (Get-LauncherString 'ListPdf.Word.Fields.How.Here')
+                file  = (Get-LauncherString 'ListPdf.Word.Fields.How.File')
+                later = (Get-LauncherString 'ListPdf.Word.Fields.How.Later')
+            }
+            $how = $ways[(Read-Choice -Question (Get-LauncherString 'ListPdf.Word.Fields.How') -Default 0 -Option @($ways | ForEach-Object { $labels[$_] }))]
+            if ($how -eq 'later') { return $none }
 
-        $map = @{ _hint = (Get-LauncherString 'ListPdf.Word.Fields.Hint'); template = "$address"; fields = [ordered]@{} }
-        foreach ($field in $fields) { $map['fields'][$field.Name] = @{ source = 'none' } }
+            $map = [ordered]@{ template = "$address"; fields = [ordered]@{} }
+            $made = $true
+        }
 
-        if ($how -eq 1) {
+        if ($chosen) { $how = 'kept' }
+        if ($how -eq 'file') {
+            foreach ($field in $fields) {
+                # Every key is there, so that it is seen where a text goes.
+                $map['fields'][$field.Name] = [ordered]@{ source = 'none'; text = ''; column = ''; after = ''; format = '' }
+            }
             Save-TemplateFieldMap -Path $file -Map $map
+            $made = $false
             while ($true) {
                 Write-Host ''
                 Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Edit' $file)) -ForegroundColor Cyan
@@ -417,30 +485,41 @@ function Resolve-TemplateField {
                 if ($read) { $map = $read; break }
             }
         }
-        else {
-            foreach ($field in $fields) { $map['fields'][$field.Name] = Read-TemplateFieldChoice -Field $field -Draft $Draft }
-            Save-TemplateFieldMap -Path $file -Map $map
-            Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Saved' $file)) -ForegroundColor Gray
-        }
     }
-    else {
-        # A field the template has since got.
-        $asked = $false
-        foreach ($field in $fields) {
-            if ($map['fields'].ContainsKey($field.Name)) { continue }
-            $map['fields'][$field.Name] = if ($NoPrompt) { @{ source = 'none' } } else { Read-TemplateFieldChoice -Field $field -Draft $Draft }
-            $asked = $true
-        }
-        if ($asked) { Save-TemplateFieldMap -Path $file -Map $map }
+
+    # What the template has and the file has not: a field it has got since, or one
+    # the file kept for another copy does not know. Each is asked for.
+    $asked = $false
+    foreach ($field in $fields) {
+        if ($map['fields'].Contains($field.Name)) { continue }
+        $map['fields'][$field.Name] = if ($NoPrompt) { @{ source = 'none' } } else { Read-TemplateFieldChoice -Field $field -Draft $Draft }
+        $asked = $true
     }
+    if ($made -or $asked) { Save-TemplateFieldMap -Path $file -Map $map }
+    if ($made) { Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Saved' $file)) -ForegroundColor Gray }
 
     $value = @{}
     $complete = $true
     $changed = $false
+    $moved = @()
     foreach ($field in $fields) {
         $entry = $map['fields'][$field.Name]
         $text = $null
-        $source = if ($entry -is [hashtable]) { "$($entry['source'])" } else { '' }
+        $source = ''
+        if ($entry -is [System.Collections.IDictionary]) {
+            $source = "$($entry['source'])".Trim()
+            if ($source -in 'column', 'text', 'ask', 'none') { $source = $source.ToLowerInvariant() }
+            elseif (-not $source -and $entry.Contains('text') -and "$($entry['text'])") { $source = 'text' }
+            elseif (-not $source -and $entry.Contains('column') -and "$($entry['column'])") { $source = 'column' }
+            elseif ($source) {
+                # The text stands where the source goes: it is what was meant.
+                $entry = @{ source = 'text'; text = $source }
+                $map['fields'][$field.Name] = $entry
+                $moved += $field.Name
+                $source = 'text'
+                $changed = $true
+            }
+        }
 
         if ($source -eq 'text') { $text = ConvertTo-TemplateFieldText -Field $field -Text "$($entry['text'])" }
         elseif ($source -eq 'column') {
@@ -466,6 +545,7 @@ function Resolve-TemplateField {
         if ($null -ne $text) { $value[$field.Name] = $text } else { $complete = $false }
     }
     if ($changed) { Save-TemplateFieldMap -Path $file -Map $map }
+    if ($moved.Count -gt 0) { Write-Host ('  ' + (Get-LauncherString 'ListPdf.Word.Fields.Moved' ($moved -join ', '))) -ForegroundColor Yellow }
 
     return [pscustomobject]@{ Value = $value; Complete = $complete }
 }

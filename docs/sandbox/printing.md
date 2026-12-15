@@ -303,6 +303,13 @@ Get-SpoViewColumn -Library Duties -View 'Current season'     # what a placeholde
 $document = New-SpoTemplateDocument -TemplatePath $template -Path out/Letter-November.docx
 Invoke-Item $document
 
+# Or fill the fields of the template, which a person would type into in Word.
+Get-SpoTemplateField -Path $template | Format-Table Name, Kind, Text
+$draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path $template
+$number = (Get-SpoTemplateFieldValue -Draft $draft -Column Session -After '#').Value
+New-SpoTemplateDocument -TemplatePath $template -Path out/Letter-November.docx `
+    -Field @{ Number = $number; Place = 'Town hall'; Present = "- Pat`n- Alex" }
+
 # Once saved and closed: see what will happen, then write the list and make the PDF.
 $draft = Get-SpoTemplateDraft -Library Duties -View 'Current season' -Path $document
 $draft | Format-List Block, Outside, Below, Parent, Unfilled

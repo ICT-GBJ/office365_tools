@@ -181,6 +181,67 @@ Ebene 1, die nächste für Ebene 2.
 - Ein Text mit **Absätzen und fetten Wörtern** behält sie, wenn sein Platzhalter
   allein in seiner Zeile steht.
 
+#### Felder, die sich selbst ausfüllen
+
+Eine Vorlage hat oft **Felder**: Inhaltssteuerelemente mit einem Titel, etwa
+`Nummer`, `Datum`, `Ort` oder `Anwesende`, in die du in Word tippst. Das Tool kann
+sie ausfüllen, damit nichts mehr zu tippen bleibt. Die Namen in diesem Beispiel
+sind erfunden.
+
+Beim ersten Mal mit einer Vorlage listet das Tool ihre Felder und fragt für jedes,
+woher sein Text kommt:
+
+| Quelle | Das Feld bekommt |
+|---|---|
+| Eine Spalte der Liste | Den Wert dieser Spalte. Gibst du einen Text an, nur was danach steht: `1234` aus `S#1234` bei `#`. |
+| Ein fester Text | Den Text, den du tippst. |
+| Bei jedem Lauf fragen | Was du bei jedem Lauf tippst, mit der letzten Antwort als Vorschlag: Enter nimmt sie. Bei einem Datum kannst du ein Format angeben; du tippst dann `3.12.2026`, und das Feld sagt `3. Dezember 2026`. |
+| So lassen, wie die Vorlage es hat | Nichts: Du füllst es in Word von Hand aus. |
+
+Mehrere Namen in einem Feld, etwa wer anwesend war, trennst du mit `;`: Jeder
+bekommt eine eigene Zeile, mit dem Zeichen, mit dem die Zeilen der Vorlage
+beginnen, etwa `- `.
+
+Die Antworten liegen in einer kleinen Datei für diese Vorlage, in
+`%LOCALAPPDATA%\gbj\office365_tools\fields`. Die Datei gehört zur Adresse der Vorlage,
+die du angibst, und wird beim nächsten Mal ohne Nachfrage benutzt. Word öffnet sich
+nur, wenn ein Feld so bleibt, wie die Vorlage es hat. Lösche die Datei, um wieder
+gefragt zu werden.
+
+Eine verschobene, umbenannte oder kopierte Vorlage hat eine andere Adresse und
+darum noch keine Datei. Das Tool sucht zuerst in diesem Ordner. Hat eine früher
+gespeicherte Datei jedes Feld der Vorlage, wird sie ohne Frage verwendet, und das
+Tool sagt es; ihre Antworten gelten dann auch für diese Vorlage. Haben nur einige
+Dateien einige der Felder, oder mehrere alle, listet das Tool sie auf und fragt, welche
+gilt oder keine. Nach einem Feld, das die Datei nicht kennt, wird gefragt.
+
+Um die Datei selbst auszufüllen, wähle bei der ersten Frage *Eine Datei öffnen und
+selbst ausfüllen*. Jedes Feld steht dort mit leeren Schlüsseln:
+
+```json
+{
+  "template": "C:\\Vorlagen\\Protokoll.dotx",
+  "fields": {
+    "Nummer":    { "source": "column", "column": "Sitzung", "after": "#" },
+    "Datum":     { "source": "ask", "format": "d. MMMM yyyy" },
+    "Ort":       { "source": "text", "text": "Rathaus" },
+    "Anwesende": { "source": "ask" },
+    "Vorsitz":   { "source": "none" }
+  }
+}
+```
+
+`source` sagt, woher der Text kommt, und der Text selbst steht nie darin:
+
+- `column`: der Wert der Spalte, die in `column` steht; `after` ist freiwillig.
+- `text`: der feste Text in `text`.
+- `ask`: wird bei jedem Lauf gefragt; `format` ist freiwillig und schreibt ein
+  Datum in dieser Form. Die letzte Antwort merkt sich das Tool in `last`.
+- `none`: das Feld bleibt, wie die Vorlage es hat.
+
+Steht ein Text dort, wo `source` hingehört, nimmt das Tool ihn als festen Text und
+korrigiert die Datei.
+
 #### Der Ablauf
 
 1. Wähle die Word-Vorlage und füge ihre Adresse ein: die Adresszeile des
@@ -192,10 +253,12 @@ Ebene 1, die nächste für Ebene 2.
    nennt. Nennt ein Platzhalter keine Spalte, sagt es das, listet die Spalten, die
    du verwenden kannst, und fragt nochmals nach der Vorlage.
 3. Es erstellt aus der Vorlage ein **neues Dokument**, dort wo auch das PDF
-   hinkommt, und öffnet es in Word. Fülle die Felder und leeren Zeilen aus, lass
-   die Platzhalter stehen, speichere und schliesse es. Dann drücke Enter. Ist ein
-   Feld noch leer, fragt das Tool, ob es weitergehen soll. `q` bricht ab; das
-   Dokument bleibt.
+   hinkommt, und schreibt in seine Felder, was [die Felder-Datei](#felder-die-sich-selbst-ausfullen)
+   sagt. Ist jedes Feld ausgefüllt, öffnet sich Word nicht. Sonst öffnet es das
+   Dokument: Fülle die Felder und leeren Zeilen aus, die noch übrig sind, lass die
+   Platzhalter stehen, speichere und schliesse es. Dann drücke Enter. Ist ein Feld
+   noch leer, fragt das Tool, ob es weitergehen soll. `q` bricht ab; das Dokument
+   bleibt.
 4. Hat die Liste von einem Punkt nur Unterpunkte, etwa `4.1` ohne `4`, wirst du
    nach seinem Titel gefragt.
 5. Das Tool schreibt die Liste in eine Kopie deines Dokuments und macht das PDF.

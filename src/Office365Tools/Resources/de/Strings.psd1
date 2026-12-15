@@ -681,7 +681,7 @@
     'Word.Export.FilledName'                                   = '{0} (ausgefüllt)'
     'Word.Export.Wrote'                                        = '''{0}'' geschrieben: {1} Zeile(n), {2} Seite(n), {3} Prüffehler.'
     'Word.Field.NoColumn'                                      = 'Die Liste hat keine Spalte mit dem Namen: {0}.'
-    'Word.Field.Unknown'                                       = 'Die Vorlage hat kein Feld mit dem Namen: {0}. Ihre Felder sind: {1}.'
+    'Word.Field.Unknown'                                       = 'Die Vorlage hat kein Feld mit dem Namen: {0}. Die Felder der Vorlage sind: {1}.'
     'Word.Info.LeftOutAbsent'                                  = 'Die Vorlage lässt Spalten weg, die die Ansicht nicht hat; sie werden also ohnehin nicht geschrieben: {0}'
     'Word.Link.Downloaded'                                     = 'Vorlage ''{0}'' heruntergeladen.'
     'Word.Link.Sharing'                                        = 'Ein Freigabelink (''Link kopieren'') lässt sich nicht öffnen. Öffne die Vorlage im Browser und kopiere die Adresse aus der Adresszeile, oder kopiere den Pfad aus den Details der Datei.'

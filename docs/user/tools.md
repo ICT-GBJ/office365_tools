@@ -166,6 +166,65 @@ the next for level 2.
 - A text with **paragraphs and bold words** keeps them when its placeholder is
   alone in its line.
 
+#### Fields that fill themselves
+
+A template often has **fields**: content controls with a title, such as `Number`,
+`Date`, `Place` or `Present`, that you type into in Word. The tool can fill them,
+so that nothing is left to type. The names in this example are made up.
+
+The first time you use a template, the tool lists its fields and asks for each
+where its text comes from:
+
+| Source | The field gets |
+|---|---|
+| A column of the list | The value of that column. If you give a text, only what follows it: `1234` from `S#1234` for `#`. |
+| A fixed text | The text you type. |
+| Ask me at every run | What you type at every run, with the last answer offered: Enter takes it. For a date you can give a format; you then type `3.12.2026` and the field says `3. December 2026`. |
+| Leave it as the template has it | Nothing: you fill it in by hand in Word. |
+
+Several names in one field, such as who was present, you separate with `;`: each
+gets a line of its own, with the mark the lines of the template start with, such
+as `- `.
+
+The answers are kept in a small file for this template, in
+`%LOCALAPPDATA%\gbj\office365_tools\fields`. It belongs to the address of the
+template you give and is used without asking the next time. Word is opened only if
+a field is left as the template has it. Delete the file to be asked again.
+
+A template that was moved, renamed or copied has another address, so it has no file
+yet. The tool looks in that folder first. If a file kept before has every field of
+the template, it is used without a question and the tool says so; its answers are
+kept for this template too. If only some files have some of the fields, or several
+have all, the tool lists them and asks which to use, or none. A field the file does
+not know is asked for.
+
+To fill the file in yourself, choose *Open a file and fill it in myself* at the
+first question. Every field is there with its keys empty:
+
+```json
+{
+  "template": "C:\\Templates\\Minutes.dotx",
+  "fields": {
+    "Number":  { "source": "column", "column": "Session", "after": "#" },
+    "Date":    { "source": "ask", "format": "d. MMMM yyyy" },
+    "Place":   { "source": "text", "text": "Town hall" },
+    "Present": { "source": "ask" },
+    "Chair":   { "source": "none" }
+  }
+}
+```
+
+`source` says where the text comes from, and the text itself never stands in it:
+
+- `column`: the value of the column named in `column`; `after` is optional.
+- `text`: the fixed text in `text`.
+- `ask`: asked at every run; `format` is optional and writes a date in that form.
+  The tool keeps the last answer in `last`.
+- `none`: the field stays as the template has it.
+
+If a text stands where `source` belongs, the tool takes it as a fixed text and
+corrects the file.
+
 #### The run
 
 1. Choose the Word template and paste its address: the address bar of the
@@ -177,9 +236,11 @@ the next for level 2.
    If a placeholder names no column, it says so, lists the columns you can use and
    asks for the template again.
 3. It makes a **new document** from the template, beside where the PDF goes, and
-   opens it in Word. Fill in the fields and empty lines, leave the placeholders as
-   they are, save and close it. Then press Enter. If a field is still empty, the
-   tool asks whether to go on. `q` stops; the document stays.
+   writes into its fields what [the fields file](#fields-that-fill-themselves)
+   says. If every field is filled, Word is not opened. Otherwise it opens the
+   document: fill in the fields and empty lines that are left, leave the
+   placeholders as they are, save and close it. Then press Enter. If a field is
+   still empty, the tool asks whether to go on. `q` stops; the document stays.
 4. Where the list holds only sub-items of an item, such as `4.1` without `4`, you
    are asked for its title.
 5. The tool writes the list into a copy of your document and makes the PDF. That

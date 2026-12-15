@@ -6,7 +6,7 @@
     says in every row. This reads that column of the rows of a draft, as text, and
     returns its value: the first one that is not empty, and any other that differs.
     -After keeps only what follows a text, such as the number after the "#" of
-    "VS#1234"; a value without that text is returned as it is.
+    "S#1234"; a value without that text is returned as it is.
 
     Get-SpoTemplateDraft makes the draft; New-SpoTemplateDocument -Field writes
     the value into the field.
